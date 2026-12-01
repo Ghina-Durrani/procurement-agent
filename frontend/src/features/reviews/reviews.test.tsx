@@ -32,7 +32,6 @@ function anItem(changes: Partial<ReviewItem> = {}): ReviewItem {
       },
     ],
     approve_blocked_reason: null,
-    is_own_request: false,
     ...changes,
   }
 }
@@ -94,14 +93,14 @@ describe('Review queue', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
   })
 
-  it('shows the server refusal for an own request (POL-009)', async () => {
+  it('shows a server refusal as a message', async () => {
     server.use(
-      http.get(REVIEWS, () => HttpResponse.json({ items: [anItem({ is_own_request: true })] })),
+      http.get(REVIEWS, () => HttpResponse.json({ items: [anItem()] })),
       http.post(`${REVIEWS}/a1/decision`, () =>
         HttpResponse.json(
           {
             code: 'FORBIDDEN',
-            message: 'You cannot approve your own request.',
+            message: 'You cannot approve or reject your own request.',
             field_errors: null,
           },
           { status: 403 },
@@ -109,11 +108,9 @@ describe('Review queue', () => {
       ),
     )
     renderAt('/reviews')
-    expect(await screen.findByText(/This is your own request/)).toBeInTheDocument()
-    // The button is not hidden: the server is the authority and must refuse it.
-    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You cannot approve your own request.',
+      'You cannot approve or reject your own request.',
     )
   })
 

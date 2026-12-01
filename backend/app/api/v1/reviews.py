@@ -14,7 +14,7 @@ router = APIRouter(prefix="/reviews", tags=["reviews"])
 @router.get("", response_model=ReviewQueue)
 def review_queue(db: DbSession, user: CurrentUser) -> ReviewQueue:
     """Pending review items the current user's role may decide."""
-    return ReviewQueue(items=[ReviewItem.from_item(item, user) for item in queue_for(db, user)])
+    return ReviewQueue(items=[ReviewItem.from_item(item) for item in queue_for(db, user)])
 
 
 @router.post("/{approval_id}/decision", response_model=ReviewQueue)

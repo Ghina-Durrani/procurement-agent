@@ -29,3 +29,9 @@ export function answerClarification(id: string, answer: string): Promise<Request
     body: JSON.stringify({ answer }),
   })
 }
+
+export function withdrawRequest(id: string): Promise<RequestDetail> {
+  return apiRequest<RequestDetail>(`${PATH}/${encodeURIComponent(id)}/withdraw`, {
+    method: 'POST',
+  })
+}

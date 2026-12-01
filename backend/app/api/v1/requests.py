@@ -15,6 +15,7 @@ from app.schemas.requests import (
     RequestSummary,
 )
 from app.services.intake.clarification import answer_clarification, rounds_of
+from app.services.intake.withdraw import withdraw_request
 from app.services.review.service import approvals_of
 from app.services.intake.service import (
     get_own_request,
@@ -75,3 +76,9 @@ def answer_request_clarification(
 ) -> RequestDetail:
     """The requester answers the open questions; the request is processed again (D-064)."""
     return _detail(db, user, answer_clarification(db, user, request_id, body.answer, ai))
+
+
+@router.post("/{request_id}/withdraw", response_model=RequestDetail)
+def withdraw_own_request(request_id: uuid.UUID, db: DbSession, user: CurrentUser) -> RequestDetail:
+    """The requester withdraws their own request while no purchase order exists (D-066)."""
+    return _detail(db, user, withdraw_request(db, user, request_id))

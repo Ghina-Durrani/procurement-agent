@@ -154,7 +154,8 @@ def test_queue_shows_items_by_role_with_the_ladder(
     assert item["required_role"] == "MANAGER"
     assert item["estimated_total"] == "80000.00" and item["currency"] == "PKR"
     assert item["requester_name"] == "Demo Employee"
-    assert item["approve_blocked_reason"] is None and item["is_own_request"] is False
+    assert item["approve_blocked_reason"] is None
+    assert "is_own_request" not in item
     assert "POL-002" in [rule["rule_id"] for rule in item["triggered_rules"]]
 
 
@@ -215,18 +216,21 @@ def test_lower_or_other_roles_cannot_decide(
     assert detail(client, senior_id)["status"] == "AWAITING_APPROVAL"
 
 
-def test_nobody_approves_their_own_request_pol_009(
+def test_own_request_is_hidden_and_refused_pol_009(
     client: TestClient, ai: ScriptedAI, session: Session, employee: User
 ) -> None:
     request_id = submit(client, ai, MANAGER_LEVEL, who=MANAGER)["id"]
-    item = item_for(client, MANAGER, request_id)
-    assert item["is_own_request"] is True
+    # Not in the manager's own queue: they could not decide it anyway.
+    assert [i for i in queue(client, MANAGER) if i["request_id"] == request_id] == []
+    approval_id = item_for(client, SENIOR, request_id)["approval_id"]
 
-    response = decide(client, MANAGER, item["approval_id"], "APPROVED")
-    assert response.status_code == 403
-    assert response.json()["message"] == "You cannot approve your own request."
+    # Sent directly to the API anyway: the policy engine refuses it (POL-009).
+    for decision, comment in (("APPROVED", None), ("REJECTED", "no")):
+        response = decide(client, MANAGER, approval_id, decision, comment)
+        assert response.status_code == 403
+        assert response.json()["message"] == "You cannot approve or reject your own request."
 
-    approval = session.get(Approval, uuid.UUID(item["approval_id"]))
+    approval = session.get(Approval, uuid.UUID(approval_id))
     assert approval is not None and approval.decision is ApprovalDecision.PENDING
     checks = session.scalars(
         select(PolicyEvaluation).where(
@@ -234,18 +238,17 @@ def test_nobody_approves_their_own_request_pol_009(
             PolicyEvaluation.checkpoint == Checkpoint.APPROVAL,
         )
     ).all()
-    assert [rule["rule_id"] for rule in checks[0].triggered_rules] == ["POL-009"]
+    assert len(checks) == 2
+    assert all([rule["rule_id"] for rule in c.triggered_rules] == ["POL-009"] for c in checks)
     actions = session.scalars(
         select(AuditEvent.action).where(AuditEvent.entity_id == uuid.UUID(request_id))
     ).all()
-    assert "REVIEW_DECISION_REFUSED" in actions
+    assert list(actions).count("REVIEW_DECISION_REFUSED") == 2
     # The refused check does not replace the request's decision on the requester's screen.
     assert detail(client, request_id, MANAGER)["decision"]["outcome"] == "HUMAN_REVIEW"
 
-    # Rejecting your own request is refused too: the requester decides nothing about it.
-    assert decide(client, MANAGER, item["approval_id"], "REJECTED", "no").status_code == 403
-    # Someone else (here a senior manager) can.
-    assert decide(client, SENIOR, item["approval_id"], "APPROVED").status_code == 200
+    # Someone else (here a senior manager) can decide it.
+    assert decide(client, SENIOR, approval_id, "APPROVED").status_code == 200
     assert detail(client, request_id, MANAGER)["status"] == "APPROVED"
 
 

@@ -153,6 +153,7 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-11-28 | Haya (with Claude) | Withdraw own request (D-066); own requests hidden from the review queue and a clearer POL-009 message; user switcher reloads data as the new user (fix). Backend 747 pass, frontend 35 pass; 12-step browser check in Chrome on a fresh database passed |
 | 2026-11-28 | Haya (with Claude) | Review queue (D-065): approvals per required role, management ladder (senior can decide manager items), exact match for procurement/finance, POL-009 checked by the engine at `APPROVAL`, reject-only for unreadable or incomplete requests, review page, dev user switcher. Backend 739 pass (16 new), frontend 31 pass (7 new); typecheck, lint, format, build clean |
 | 2026-11-28 | Haya (with Claude) | Clarification loop (D-064): questions from POL-001's fields, answer endpoint, re-run on original plus answers, max 2 rounds then human review, answer form on the details page. Backend 723 pass (15 new), frontend 24 pass (5 new); typecheck, lint, format, build clean |
 | 2026-11-26 | Maira Qazi | D-063: invoice/payment company → supplier conflict with both names (closes Q-010), amounts in words accepted as evidence, supplier corrections and open alternatives in the shared field rules; tested through the web app path including ordinary requests; 27 tests added (708 pass). Live confirmation deferred (Groq allowance) |

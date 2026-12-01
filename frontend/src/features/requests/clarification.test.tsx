@@ -134,3 +134,33 @@ describe('Reviews on the request page', () => {
     expect(screen.getByText('Use the existing chairs.')).toBeInTheDocument()
   })
 })
+
+describe('Withdraw', () => {
+  it('asks for confirmation, then withdraws', async () => {
+    const request = aRequest({ status: 'AWAITING_APPROVAL', clarifications: [] })
+    const withdrawn = aRequest({ status: 'WITHDRAWN', clarifications: [], can_withdraw: false })
+    let calls = 0
+    server.use(
+      http.get(`${API}/${request.id}`, () => HttpResponse.json(request)),
+      http.post(`${API}/${request.id}/withdraw`, () => {
+        calls += 1
+        return HttpResponse.json(withdrawn)
+      }),
+    )
+    renderAt(`/requests/${request.id}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Withdraw request' }))
+    expect(calls).toBe(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, withdraw' }))
+    expect(await screen.findByText('Withdrawn')).toBeInTheDocument()
+    expect(calls).toBe(1)
+    expect(screen.queryByRole('button', { name: 'Withdraw request' })).not.toBeInTheDocument()
+  })
+
+  it('has no withdraw button when the request is closed', async () => {
+    const request = aRequest({ status: 'REJECTED', clarifications: [], can_withdraw: false })
+    server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))
+    renderAt(`/requests/${request.id}`)
+    expect(await screen.findByText('Rejected')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Withdraw request' })).not.toBeInTheDocument()
+  })
+})

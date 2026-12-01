@@ -54,11 +54,6 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
           ))}
         </ul>
       )}
-      {item.is_own_request && (
-        <p className="text-sm text-muted-foreground">
-          This is your own request. Company rules (POL-009) do not let you decide it.
-        </p>
-      )}
       {item.approve_blocked_reason && (
         <p className="text-sm text-muted-foreground">{item.approve_blocked_reason}</p>
       )}

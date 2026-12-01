@@ -5,7 +5,7 @@ Flow:
    opened per role the policy engine asked for (`open_approvals`). If it named none (for
    example the fail-closed POL-900), a Procurement Officer reviews it.
 2. A reviewer sees the pending items their role may decide (`queue_for`), in their own
-   organization only.
+   organization only, never their own requests (they could not decide them anyway).
 3. A decision (`decide`) is checked on the server every time: same organization, a role that
    may decide it (roles.py), still pending, still the request's current review, and POL-009
    from the policy engine (nobody decides their own request). Rows are locked, so two people
@@ -98,6 +98,8 @@ def queue_for(db: Session, user: User) -> list[QueueItem]:
             Approval.decision == ApprovalDecision.PENDING,
             func.upper(Approval.required_role).in_(allowed),
             ProcurementRequest.status.in_(_UNDER_REVIEW),
+            # Own requests are hidden; POL-009 below still refuses a decision sent directly.
+            ProcurementRequest.requester_id != user.id,
         )
         .order_by(ProcurementRequest.submitted_at, Approval.required_role)
     ).all()
@@ -209,6 +211,9 @@ def decide(
             {"approval_id": str(approval.id), "rules": sorted(set(check.triggered_rule_ids))},
         )
         db.commit()  # the refused attempt stays on record
+        if "POL-009" in check.triggered_rule_ids:
+            # The engine's reason speaks of approving; a rejection is refused the same way.
+            raise Forbidden("You cannot approve or reject your own request.")
         reasons = " ".join(rule.reason for rule in check.triggered_rules)
         raise Forbidden(reasons or "This decision is not allowed.")
 

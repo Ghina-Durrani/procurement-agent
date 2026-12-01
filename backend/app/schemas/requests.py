@@ -21,6 +21,7 @@ from app.models import (
 from app.models.enums import ExtractionStatus, PolicyOutcome, Priority, RequestStatus
 from app.services.extraction.schemas import EXTRACTED_FIELDS
 from app.services.intake.clarification import MAX_ANSWER_CHARS, MAX_ROUNDS
+from app.services.intake.withdraw import WITHDRAWABLE
 
 
 def _utc(value: datetime) -> str:
@@ -193,6 +194,8 @@ class RequestDetail(RequestSummary):
     max_clarification_rounds: int = MAX_ROUNDS
     # Human reviews of this request (D-065), oldest first.
     approvals: list[ApprovalRead] = []
+    # UX hint for the Withdraw button; the server checks again (D-066).
+    can_withdraw: bool = False
 
     @classmethod
     def from_records(
@@ -213,6 +216,7 @@ class RequestDetail(RequestSummary):
             decision=DecisionRead.from_row(evaluation) if evaluation is not None else None,
             clarifications=[ClarificationRead.from_row(row) for row in clarifications or []],
             approvals=approvals or [],
+            can_withdraw=request.status in WITHDRAWABLE,
         )
 
 

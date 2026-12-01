@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ApiError } from '@/lib/api-client'
 import {
   answerClarification,
+  withdrawRequest,
   getRequest,
   listRequests,
   submitRequest,
@@ -42,6 +43,17 @@ export function useAnswerClarification(id: string) {
     mutationFn: (answer) => answerClarification(id, answer),
     onSuccess: (updated) => {
       // The response is the request after it was processed again: show it right away.
+      queryClient.setQueryData(requestKeys.one(id), updated)
+      void queryClient.invalidateQueries({ queryKey: requestKeys.all, exact: true })
+    },
+  })
+}
+
+export function useWithdrawRequest(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation<RequestDetail, ApiError, void>({
+    mutationFn: () => withdrawRequest(id),
+    onSuccess: (updated) => {
       queryClient.setQueryData(requestKeys.one(id), updated)
       void queryClient.invalidateQueries({ queryKey: requestKeys.all, exact: true })
     },

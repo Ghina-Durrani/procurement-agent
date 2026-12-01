@@ -4,6 +4,7 @@ import { ApprovalsPanel } from './components/ApprovalsPanel'
 import { ClarificationPanel } from './components/ClarificationPanel'
 import { DecisionPanel } from './components/DecisionPanel'
 import { FieldTable } from './components/FieldTable'
+import { WithdrawPanel } from './components/WithdrawPanel'
 import { useRequest } from './hooks'
 import { formatDate, nothingRead } from './labels'
 
@@ -43,6 +44,7 @@ export function RequestDetailPage() {
           {request.data.approvals.length > 0 && (
             <ApprovalsPanel approvals={request.data.approvals} />
           )}
+          {request.data.can_withdraw && <WithdrawPanel requestId={request.data.id} />}
           {request.data.fields.length > 0 && !nothingRead(request.data.status) && (
             <section aria-labelledby="fields-heading" className="flex flex-col gap-2">
               <h2 id="fields-heading" className="text-lg font-semibold">

@@ -76,6 +76,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/requests/{request_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Own Request
+         * @description The requester withdraws their own request while no purchase order exists (D-066).
+         */
+        post: operations["withdraw_own_request_api_v1_requests__request_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews": {
         parameters: {
             query?: never;
@@ -313,6 +333,11 @@ export interface components {
              * @default []
              */
             approvals: components["schemas"]["ApprovalRead"][];
+            /**
+             * Can Withdraw
+             * @default false
+             */
+            can_withdraw: boolean;
         };
         /** RequestList */
         RequestList: {
@@ -390,8 +415,6 @@ export interface components {
             triggered_rules: components["schemas"]["RuleRead"][];
             /** Approve Blocked Reason */
             approve_blocked_reason: string | null;
-            /** Is Own Request */
-            is_own_request: boolean;
         };
         /** ReviewQueue */
         ReviewQueue: {
@@ -570,6 +593,39 @@ export interface operations {
                 "application/json": components["schemas"]["ClarificationAnswer"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_own_request_api_v1_requests__request_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-demo-user"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
