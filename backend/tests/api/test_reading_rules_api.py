@@ -15,6 +15,7 @@ from app.models import User
 from app.services.extraction import scripted_reply
 from app.services.intake.seed_demo import seed
 from tests.api.conftest import ScriptedAI
+from tests.api.decision_helpers import decision_of
 
 pytestmark = pytest.mark.integration
 
@@ -35,7 +36,7 @@ def _submit(client: TestClient, text: str) -> dict[str, Any]:
 
 
 def _rules(body: dict[str, Any]) -> list[str]:
-    return sorted({rule["rule_id"] for rule in body["decision"]["triggered_rules"]})
+    return sorted({rule["rule_id"] for rule in decision_of(body)["triggered_rules"]})
 
 
 def _reply(values: dict[str, Any], evidence: dict[str, str], **extra: Any) -> str:
@@ -124,7 +125,7 @@ def test_low_value_request_with_another_invoice_company_goes_to_review(
     assert body["outcome"] == "HUMAN_REVIEW"
     assert body["status"] == "AWAITING_APPROVAL"
     assert _rules(body) == ["POL-005"]  # Rs 9,000: nothing else would ask a person
-    reason = body["decision"]["triggered_rules"][0]["reason"]
+    reason = decision_of(body)["triggered_rules"][0]["reason"]
     assert "TechZone" in reason and "Rehman Computers" in reason
     supplier = next(f for f in body["fields"] if f["name"] == "supplier_name")
     assert supplier["status"] == "CONFLICTING" and supplier["value"] is None

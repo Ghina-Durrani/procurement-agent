@@ -25,3 +25,5 @@ class CurrentUserRead(BaseModel):
     email: str
     full_name: str
     role: str
+    # True when the user's role reviews requests in their company (D-067). UX only.
+    can_review: bool = False

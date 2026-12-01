@@ -1,8 +1,10 @@
 """Sign in, sign out, change password, and who am I (D-011). Thin router; rules in services/auth."""
 from fastapi import APIRouter, Request, Response, status
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession
 from app.config import Settings, get_settings
+from app.models import User
 from app.schemas.auth import ChangePasswordRequest, CurrentUserRead, SignInRequest
 from app.services.auth.service import (
     change_password,
@@ -11,12 +13,16 @@ from app.services.auth.service import (
     sign_in,
     sign_out,
 )
+from app.services.intake.visibility import is_reviewer
 
 router = APIRouter(tags=["auth"])
 
 
-def _read(user: CurrentUser) -> CurrentUserRead:
-    return CurrentUserRead(email=user.email, full_name=user.full_name, role=user.role)
+def _read(db: Session, user: User) -> CurrentUserRead:
+    # can_review is a UX hint for showing the review queue; the server checks every call.
+    return CurrentUserRead(
+        email=user.email, full_name=user.full_name, role=user.role, can_review=is_reviewer(db, user)
+    )
 
 
 def _no_store(response: Response) -> None:
@@ -44,7 +50,7 @@ def login(body: SignInRequest, db: DbSession, response: Response) -> CurrentUser
     result = sign_in(db, body.email, body.password, settings)
     _set_session_cookie(response, result.token, settings)
     _no_store(response)
-    return _read(result.user)
+    return _read(db, result.user)
 
 
 @router.post("/auth/password", status_code=status.HTTP_204_NO_CONTENT)
@@ -71,6 +77,6 @@ def logout(request: Request, db: DbSession, response: Response) -> None:
 
 
 @router.get("/me", response_model=CurrentUserRead)
-def me(user: CurrentUser, response: Response) -> CurrentUserRead:
+def me(user: CurrentUser, db: DbSession, response: Response) -> CurrentUserRead:
     _no_store(response)
-    return _read(user)
+    return _read(db, user)

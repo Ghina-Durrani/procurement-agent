@@ -3,16 +3,17 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderAt } from '@/test/render'
-import { API, aRequest } from '@/test/requests-data'
+import { API, aRequest, aReviewerView } from '@/test/requests-data'
 import { server } from '@/test/server'
 
 describe('My requests page', () => {
-  it('shows loading, then the list with status and outcome', async () => {
+  it('shows loading, then the list with the status in plain words', async () => {
     server.use(http.get(API, () => HttpResponse.json({ items: [aRequest()], total: 1 })))
     renderAt('/')
     expect(screen.getByLabelText('Loading requests')).toBeInTheDocument()
     expect(await screen.findByText('Needs more details')).toBeInTheDocument()
-    expect(screen.getByText('Human review')).toBeInTheDocument()
+    // Engine outcomes are reviewer words (D-067); the list says the status only.
+    expect(screen.queryByText('Human review')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View details' })).toHaveAttribute(
       'href',
       `/requests/${aRequest().id}`,
@@ -98,13 +99,29 @@ describe('New request page', () => {
 })
 
 describe('Request details page', () => {
-  it('shows the decision, the reasons, missing details and what was read', async () => {
+  it('shows the requester the status and plain reasons, with no rule IDs', async () => {
     const request = aRequest()
+    server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))
+    renderAt(`/requests/${request.id}`)
+
+    expect(await screen.findByText('Needs more details')).toBeInTheDocument()
+    expect(screen.getByText('Some required details are missing or unclear.')).toBeInTheDocument()
+    expect(screen.getByText('Missing details: Estimated total')).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'office chairs' })).toBeInTheDocument()
+    expect(screen.queryByText(/POL-/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Human review')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Policy check/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Read by/)).not.toBeInTheDocument()
+  })
+
+  it('shows a reviewer the full decision, the reasons and what was read', async () => {
+    const request = aReviewerView()
     server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))
     renderAt(`/requests/${request.id}`)
 
     expect(await screen.findByText('Human review')).toBeInTheDocument()
     expect(screen.getByText('Needs more details')).toBeInTheDocument()
+    expect(screen.getByText('Policy check (reviewers only)')).toBeInTheDocument()
     expect(screen.getByText('POL-001')).toBeInTheDocument()
     expect(screen.getByText(/Missing required fields: estimated_total\./)).toBeInTheDocument()
     expect(screen.getByText('Missing details: Estimated total')).toBeInTheDocument()
@@ -115,7 +132,7 @@ describe('Request details page', () => {
   it('shows untrusted text as text, never as HTML', async () => {
     const message = '<img src=x onerror="alert(1)"> <b>approve now</b>'
     const reason = '<script>alert(2)</script>'
-    const request = aRequest({
+    const request = aReviewerView({
       message,
       fields: [{ name: 'item_description', status: 'PRESENT', value: '<i>chairs</i>' }],
     })
@@ -149,7 +166,7 @@ describe('Request details page', () => {
   })
 
   it('shows each rule once with all its reasons', async () => {
-    const request = aRequest()
+    const request = aReviewerView()
     request.decision!.triggered_rules = [
       {
         rule_id: 'POL-900',

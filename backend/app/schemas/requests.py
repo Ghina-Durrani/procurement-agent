@@ -21,6 +21,7 @@ from app.models import (
 from app.models.enums import ExtractionStatus, PolicyOutcome, Priority, RequestStatus
 from app.services.extraction.schemas import EXTRACTED_FIELDS
 from app.services.intake.clarification import MAX_ANSWER_CHARS, MAX_ROUNDS
+from app.services.intake.visibility import plain_reasons
 from app.services.intake.withdraw import WITHDRAWABLE
 
 
@@ -185,8 +186,13 @@ class RequestDetail(RequestSummary):
     extraction_status: ExtractionStatus | None = None
     missing_fields: list[str] = []
     fields: list[FieldRead] = []
+    # D-067: True only for reviewers. Requesters get `reasons` in plain words, and `decision`
+    # and `read_by` are left out of their answer entirely (not just hidden in the browser).
+    full_details: bool = False
+    reasons: list[str] = []
     # Which AI read the request, so a fake development answer is never taken for a real one.
     read_by: str | None = None
+    # Rule IDs, exact reasons (limits, totals) and approver roles: reviewers only.
     decision: DecisionRead | None = None
     # Every clarification round, oldest first; the last one is open while status is
     # NEEDS_CLARIFICATION and its answer is null.
@@ -205,6 +211,8 @@ class RequestDetail(RequestSummary):
         evaluation: PolicyEvaluation | None,
         clarifications: list[Clarification] | None = None,
         approvals: list[ApprovalRead] | None = None,
+        *,
+        full_details: bool = False,
     ) -> "RequestDetail":
         summary = RequestSummary.from_rows(request, evaluation)
         return cls(
@@ -212,8 +220,10 @@ class RequestDetail(RequestSummary):
             extraction_status=request.extraction_status,
             missing_fields=list(request.missing_fields or []),
             fields=_fields(extraction),
-            read_by=extraction.model_name if extraction is not None else None,
-            decision=DecisionRead.from_row(evaluation) if evaluation is not None else None,
+            full_details=full_details,
+            reasons=plain_reasons(evaluation.triggered_rules) if evaluation is not None else [],
+            read_by=extraction.model_name if full_details and extraction is not None else None,
+            decision=DecisionRead.from_row(evaluation) if full_details and evaluation is not None else None,
             clarifications=[ClarificationRead.from_row(row) for row in clarifications or []],
             approvals=approvals or [],
             can_withdraw=request.status in WITHDRAWABLE,

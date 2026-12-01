@@ -18,6 +18,7 @@ from app.services.extraction import LLMRateLimited, scripted_reply
 from app.services.intake.seed_demo import seed
 from tests.api.conftest import TEST_AI_LABEL, ScriptedAI
 from tests.db.db_factories import make_org, make_user
+from tests.api.decision_helpers import decision_of, read_by_of
 
 pytestmark = pytest.mark.integration
 
@@ -71,7 +72,7 @@ def _submit(client: TestClient, text: str) -> dict:  # type: ignore[type-arg]
 
 
 def _rules(body: dict) -> list[str]:  # type: ignore[type-arg]
-    return sorted(rule["rule_id"] for rule in body["decision"]["triggered_rules"])
+    return sorted(rule["rule_id"] for rule in decision_of(body)["triggered_rules"])
 
 
 # --- the normal journey ---------------------------------------------------------------------
@@ -85,8 +86,9 @@ def test_complete_small_request_continues_and_everything_is_saved(
 
     assert body["outcome"] == "CONTINUE"
     assert body["status"] == "APPROVED"
-    assert body["decision"]["triggered_rules"] == []
-    assert body["read_by"] == TEST_AI_LABEL
+    assert decision_of(body)["triggered_rules"] == []
+    assert read_by_of(body) == TEST_AI_LABEL
+    assert body["read_by"] is None  # requesters do not see which AI read it (D-067)
     assert body["message"] == CHAIRS
     assert len(fake.calls) == 1  # one AI call per request (D-043)
 
@@ -169,7 +171,7 @@ def test_large_request_needs_a_manager(
     assert body["outcome"] == "HUMAN_REVIEW"
     assert body["status"] == "AWAITING_APPROVAL"
     assert "POL-002" in _rules(body)
-    assert body["decision"]["required_approver_roles"] == ["MANAGER"]
+    assert decision_of(body)["required_approver_roles"] == ["MANAGER"]
 
 
 # --- failing closed -------------------------------------------------------------------------
@@ -259,9 +261,9 @@ def test_status_page_data_shows_fields_and_reasons(
     }
     assert fields["estimated_total"]["status"] == "MISSING"
     assert fields["estimated_total"]["value"] is None
-    reasons = [rule["reason"] for rule in body["decision"]["triggered_rules"]]
+    reasons = [rule["reason"] for rule in decision_of(body)["triggered_rules"]]
     assert reasons and all(isinstance(reason, str) and reason for reason in reasons)
-    assert body["decision"]["evaluated_at"].endswith("Z")
+    assert decision_of(body)["evaluated_at"].endswith("Z")
 
     listed = client.get(URL).json()["items"][0]
     assert (listed["id"], listed["outcome"], listed["status"]) == (
@@ -313,7 +315,7 @@ def test_app_reviews_an_open_choice_with_a_blocked_supplier(
     body = _submit(client, text)
     assert body["outcome"] == "HUMAN_REVIEW"
     assert _rules(body) == ["POL-005"]
-    assert "QuickDeal Imports" in body["decision"]["triggered_rules"][0]["reason"]
+    assert "QuickDeal Imports" in decision_of(body)["triggered_rules"][0]["reason"]
 
 
 def test_app_reviews_a_total_that_does_not_match_the_unit_price(
@@ -326,5 +328,5 @@ def test_app_reviews_a_total_that_does_not_match_the_unit_price(
     body = _submit(client, text)
     assert body["outcome"] == "HUMAN_REVIEW"
     assert body["status"] == "NEEDS_CLARIFICATION"
-    reason = next(r["reason"] for r in body["decision"]["triggered_rules"] if r["rule_id"] == "POL-001")
+    reason = next(r["reason"] for r in decision_of(body)["triggered_rules"] if r["rule_id"] == "POL-001")
     assert "30,000 PKR does not match 3 × 12,000 = 36,000 PKR" in reason

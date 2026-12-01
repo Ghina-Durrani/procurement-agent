@@ -263,6 +263,11 @@ export interface components {
             full_name: string;
             /** Role */
             role: string;
+            /**
+             * Can Review
+             * @default false
+             */
+            can_review: boolean;
         };
         /**
          * DecisionRead
@@ -351,6 +356,16 @@ export interface components {
              * @default []
              */
             fields: components["schemas"]["FieldRead"][];
+            /**
+             * Full Details
+             * @default false
+             */
+            full_details: boolean;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: string[];
             /** Read By */
             read_by?: string | null;
             decision?: components["schemas"]["DecisionRead"] | null;

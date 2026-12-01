@@ -15,6 +15,7 @@ from app.schemas.requests import (
     RequestSummary,
 )
 from app.services.intake.clarification import answer_clarification, rounds_of
+from app.services.intake.visibility import is_reviewer
 from app.services.intake.withdraw import withdraw_request
 from app.services.review.service import approvals_of
 from app.services.intake.service import (
@@ -36,6 +37,8 @@ def _detail(db: DbSession, user: CurrentUser, request: ProcurementRequest) -> Re
         evaluation,
         rounds_of(db, request),
         [ApprovalRead.from_row(a, d) for a, d in approvals_of(db, request)],
+        # Decided on the server from the user's role (D-067); the client cannot ask for more.
+        full_details=is_reviewer(db, user),
     )
 
 

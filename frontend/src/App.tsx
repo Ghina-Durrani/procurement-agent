@@ -6,7 +6,9 @@ import {
   createAppQueryClient,
   LoginPage,
   RequireAuth,
+  RequireReviewer,
   UserMenu,
+  useMe,
 } from '@/features/auth'
 import { MyRequestsPage, NewRequestPage, RequestDetailPage } from '@/features/requests'
 import { ReviewQueuePage } from '@/features/reviews'
@@ -14,6 +16,7 @@ import { ReviewQueuePage } from '@/features/reviews'
 const queryClient = createAppQueryClient()
 
 function AppShell() {
+  const me = useMe()
   return (
     <main className="mx-auto w-full max-w-3xl p-6">
       <header className="mb-6 flex flex-col gap-3">
@@ -27,9 +30,11 @@ function AppShell() {
           <NavLink to="/" end className="aria-[current=page]:font-semibold">
             My requests
           </NavLink>
-          <NavLink to="/reviews" className="aria-[current=page]:font-semibold">
-            Review queue
-          </NavLink>
+          {me.data?.can_review && (
+            <NavLink to="/reviews" className="aria-[current=page]:font-semibold">
+              Review queue
+            </NavLink>
+          )}
         </nav>
       </header>
       <Outlet />
@@ -48,7 +53,9 @@ export default function App() {
               <Route path="/" element={<MyRequestsPage />} />
               <Route path="/requests/new" element={<NewRequestPage />} />
               <Route path="/requests/:id" element={<RequestDetailPage />} />
-              <Route path="/reviews" element={<ReviewQueuePage />} />
+              <Route element={<RequireReviewer />}>
+                <Route path="/reviews" element={<ReviewQueuePage />} />
+              </Route>
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="*" element={<p>Page not found.</p>} />
             </Route>

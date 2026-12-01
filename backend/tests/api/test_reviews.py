@@ -19,6 +19,7 @@ from app.services.intake.seed_demo import seed
 from tests.api.auth_helpers import headers_as
 from tests.api.conftest import ScriptedAI
 from tests.db.db_factories import make_org, make_user
+from tests.api.decision_helpers import decision_of
 
 pytestmark = pytest.mark.integration
 
@@ -175,7 +176,7 @@ def test_manager_approves_and_the_request_is_approved(
 
     body = detail(client, request_id)
     assert body["status"] == "APPROVED"
-    assert body["decision"]["outcome"] == "HUMAN_REVIEW"  # the INTAKE decision stays shown
+    assert decision_of(body)["outcome"] == "HUMAN_REVIEW"  # the INTAKE decision stays shown
     [approval] = body["approvals"]
     assert approval["decision"] == "APPROVED" and approval["decided_by"] == "Demo Manager"
     saved = session.get(ProcurementRequest, uuid.UUID(request_id))
@@ -246,7 +247,7 @@ def test_own_request_is_hidden_and_refused_pol_009(
     ).all()
     assert list(actions).count("REVIEW_DECISION_REFUSED") == 2
     # The refused check does not replace the request's decision on the requester's screen.
-    assert detail(client, request_id, MANAGER)["decision"]["outcome"] == "HUMAN_REVIEW"
+    assert decision_of(detail(client, request_id, MANAGER))["outcome"] == "HUMAN_REVIEW"
 
     # Someone else (here a senior manager) can decide it.
     assert decide(client, SENIOR, approval_id, "APPROVED").status_code == 200
@@ -282,7 +283,7 @@ def test_every_required_role_must_approve(
 ) -> None:
     body = submit(client, ai, TWO_ROLES)
     assert sorted(a["required_role"] for a in body["approvals"]) == ["MANAGER", "PROCUREMENT_OFFICER"]
-    assert {"POL-002", "POL-010"} <= {r["rule_id"] for r in body["decision"]["triggered_rules"]}
+    assert {"POL-002", "POL-010"} <= {r["rule_id"] for r in decision_of(body)["triggered_rules"]}
 
     manager_item = item_for(client, MANAGER, body["id"])["approval_id"]
     assert decide(client, MANAGER, manager_item, "APPROVED").status_code == 200
@@ -367,7 +368,7 @@ def test_each_session_acts_as_its_own_user(
 ) -> None:
     assert client.get("/api/v1/me").json()["email"] == employee.email
     me = client.get("/api/v1/me", headers=as_(MANAGER)).json()
-    assert me == {"email": MANAGER, "full_name": "Demo Manager", "role": "MANAGER"}
+    assert me == {"email": MANAGER, "full_name": "Demo Manager", "role": "MANAGER", "can_review": True}
     assert client.get("/api/v1/me", headers=as_("nobody@example.test")).status_code == 401
 
     finance = as_(FINANCE)
