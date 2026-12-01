@@ -18,3 +18,26 @@ export const signInSchema = z.object({
 })
 
 export type SignInValues = z.infer<typeof signInSchema>
+
+/** Mirrors the backend MIN_PASSWORD_LENGTH; the server checks every rule again. */
+export const MIN_PASSWORD_CHARS = 12
+
+export const changePasswordSchema = z
+  .object({
+    current_password: z.string().min(1, 'Enter your current password.'),
+    new_password: z
+      .string()
+      .min(MIN_PASSWORD_CHARS, `Use at least ${MIN_PASSWORD_CHARS} characters.`)
+      .max(MAX_PASSWORD_CHARS, `Use at most ${MAX_PASSWORD_CHARS} characters.`),
+    confirm_password: z.string().min(1, 'Type the new password again.'),
+  })
+  .refine((values) => values.new_password === values.confirm_password, {
+    path: ['confirm_password'],
+    message: 'The two new passwords do not match.',
+  })
+  .refine((values) => values.new_password !== values.current_password, {
+    path: ['new_password'],
+    message: 'Choose a password different from your current one.',
+  })
+
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>

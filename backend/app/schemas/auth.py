@@ -13,6 +13,14 @@ class SignInRequest(BaseModel):
     password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
 
 
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    # Only the size limit here; the service checks the rules and explains them in words.
+    new_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+
+
 class CurrentUserRead(BaseModel):
     email: str
     full_name: str

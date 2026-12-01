@@ -43,6 +43,13 @@ class Conflict(AppError):
     code = "CONFLICT"
 
 
+class InvalidInput(AppError):
+    # Input that passed the schema but breaks a rule only the service can check (for example
+    # a new password that is too common). Same code and shape as schema validation errors.
+    status_code = 422
+    code = "VALIDATION_ERROR"
+
+
 class Unauthenticated(AppError):
     status_code = 401
     code = "UNAUTHENTICATED"

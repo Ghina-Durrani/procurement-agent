@@ -1,6 +1,13 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, NavLink, Outlet, Route, Routes } from 'react-router'
-import { createAppQueryClient, LoginPage, RequireAuth, UserMenu } from '@/features/auth'
+import { Toaster } from '@/components/ui/sonner'
+import {
+  ChangePasswordPage,
+  createAppQueryClient,
+  LoginPage,
+  RequireAuth,
+  UserMenu,
+} from '@/features/auth'
 import { MyRequestsPage, NewRequestPage, RequestDetailPage } from '@/features/requests'
 import { ReviewQueuePage } from '@/features/reviews'
 
@@ -42,11 +49,13 @@ export default function App() {
               <Route path="/requests/new" element={<NewRequestPage />} />
               <Route path="/requests/:id" element={<RequestDetailPage />} />
               <Route path="/reviews" element={<ReviewQueuePage />} />
+              <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="*" element={<p>Page not found.</p>} />
             </Route>
           </Route>
         </Routes>
       </BrowserRouter>
+      <Toaster position="top-center" />
     </QueryClientProvider>
   )
 }

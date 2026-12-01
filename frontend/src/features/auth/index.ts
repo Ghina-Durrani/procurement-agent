@@ -1,3 +1,4 @@
+export { ChangePasswordPage } from './ChangePasswordPage'
 export { forgetUser, meKey, useMe } from './hooks'
 export { LoginPage } from './LoginPage'
 export { createAppQueryClient } from './query-client'

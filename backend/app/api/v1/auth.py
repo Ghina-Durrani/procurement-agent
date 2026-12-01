@@ -1,10 +1,11 @@
-"""Sign in, sign out, and who am I (D-011). Thin router; the rules live in services/auth."""
+"""Sign in, sign out, change password, and who am I (D-011). Thin router; rules in services/auth."""
 from fastapi import APIRouter, Request, Response, status
 
 from app.api.deps import CurrentUser, DbSession
-from app.config import get_settings
-from app.schemas.auth import CurrentUserRead, SignInRequest
+from app.config import Settings, get_settings
+from app.schemas.auth import ChangePasswordRequest, CurrentUserRead, SignInRequest
 from app.services.auth.service import (
+    change_password,
     cookie_is_secure,
     session_cookie_name,
     sign_in,
@@ -23,13 +24,10 @@ def _no_store(response: Response) -> None:
     response.headers["Cache-Control"] = "no-store"
 
 
-@router.post("/auth/login", response_model=CurrentUserRead)
-def login(body: SignInRequest, db: DbSession, response: Response) -> CurrentUserRead:
-    settings = get_settings()
-    result = sign_in(db, body.email, body.password, settings)
+def _set_session_cookie(response: Response, token: str, settings: Settings) -> None:
     response.set_cookie(
         session_cookie_name(settings),
-        result.token,
+        token,
         max_age=settings.session_max_hours * 3600,
         path="/",
         # JavaScript cannot read it (XSS cannot steal it); sent only over HTTPS outside
@@ -38,8 +36,26 @@ def login(body: SignInRequest, db: DbSession, response: Response) -> CurrentUser
         secure=cookie_is_secure(settings),
         samesite="strict",
     )
+
+
+@router.post("/auth/login", response_model=CurrentUserRead)
+def login(body: SignInRequest, db: DbSession, response: Response) -> CurrentUserRead:
+    settings = get_settings()
+    result = sign_in(db, body.email, body.password, settings)
+    _set_session_cookie(response, result.token, settings)
     _no_store(response)
     return _read(result.user)
+
+
+@router.post("/auth/password", status_code=status.HTTP_204_NO_CONTENT)
+def password(
+    body: ChangePasswordRequest, user: CurrentUser, db: DbSession, response: Response
+) -> None:
+    # Every other session ends; this browser continues with a fresh one.
+    settings = get_settings()
+    token = change_password(db, user, body.current_password, body.new_password, settings)
+    _set_session_cookie(response, token, settings)
+    _no_store(response)
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)

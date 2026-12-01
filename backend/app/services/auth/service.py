@@ -18,13 +18,14 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.core.errors import Unauthenticated
+from app.core.errors import InvalidInput, Unauthenticated
 from app.models import AuditEvent, Organization, User, UserSession
 from app.models.enums import ActorType
 from app.services.auth.passwords import (
     MAX_PASSWORD_LENGTH,
     hash_password,
     needs_rehash,
+    new_password_problem,
     spend_verify_time,
     verify_password,
 )
@@ -35,6 +36,10 @@ SIGN_IN_FAILED = (
 )
 SIGN_IN_REQUIRED = "Please sign in."
 SESSION_ENDED = "Your session has ended. Please sign in again."
+SIGNED_OUT_FOR_SAFETY = (
+    "Too many wrong passwords. For your safety you have been signed out; "
+    "sign-in is paused for a few minutes."
+)
 
 # 32 random bytes: far beyond guessing. Cookie values longer than this are refused unread.
 _TOKEN_BYTES = 32
@@ -192,6 +197,60 @@ def sign_out(db: Session, token: str | None, settings: Settings) -> None:
     )
     _audit(db, user, "SIGNED_OUT", by_user=True, details={})
     db.commit()
+
+
+def change_password(
+    db: Session, user: User, current_password: str, new_password: str, settings: Settings
+) -> str:
+    """Change a signed-in user's own password. Returns the token of their new session.
+
+    The current password is asked again, so someone at an unlocked screen cannot take the
+    account over. Wrong current passwords count toward the same pause as sign-in, and reaching
+    the limit also ends every session: whoever is guessing is signed out. On success every
+    other session ends and this browser gets a fresh session (D-011).
+    """
+    now = _now()
+    user = db.scalars(select(User).where(User.id == user.id).with_for_update()).one()
+
+    if user.locked_until is not None and user.locked_until > now:
+        spend_verify_time(current_password)
+        raise InvalidInput(
+            "Some fields are not valid.",
+            {"current_password": "Too many wrong passwords. Try again in a few minutes."},
+        )
+
+    if user.password_hash is None or not verify_password(user.password_hash, current_password):
+        user.failed_login_count += 1
+        details: dict[str, object] = {"failed_attempts": user.failed_login_count}
+        if user.failed_login_count >= settings.login_max_failures:
+            user.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
+            user.failed_login_count = 0
+            details["paused_until"] = user.locked_until.isoformat()
+            revoke_all_sessions(db, user)
+            _audit(db, user, "PASSWORD_CHANGE_FAILED", by_user=True, details=details)
+            db.commit()
+            raise Unauthenticated(SIGNED_OUT_FOR_SAFETY)
+        _audit(db, user, "PASSWORD_CHANGE_FAILED", by_user=True, details=details)
+        db.commit()
+        raise InvalidInput(
+            "Some fields are not valid.",
+            {"current_password": "The current password is not correct."},
+        )
+
+    problem = new_password_problem(new_password, user.email)
+    if problem is None and verify_password(user.password_hash, new_password):
+        problem = "Choose a password different from your current one."
+    if problem is not None:
+        raise InvalidInput("Some fields are not valid.", {"new_password": problem})
+
+    user.password_hash = hash_password(new_password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    revoke_all_sessions(db, user)
+    token = create_session(db, user, settings, now)
+    _audit(db, user, "PASSWORD_CHANGED", by_user=True, details={})
+    db.commit()
+    return token
 
 
 def revoke_all_sessions(db: Session, user: User) -> None:

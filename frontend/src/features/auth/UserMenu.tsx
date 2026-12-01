@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useMe, useSignOut } from './hooks'
 
@@ -24,6 +24,9 @@ export function UserMenu() {
         <span className="font-medium">{me.data.full_name}</span>
         <span className="text-muted-foreground"> · {roleLabel(me.data.role)}</span>
       </span>
+      <Link to="/account/password" className="underline">
+        Change password
+      </Link>
       <Button
         variant="outline"
         size="sm"

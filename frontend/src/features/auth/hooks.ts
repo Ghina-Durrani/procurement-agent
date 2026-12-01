@@ -1,23 +1,38 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ApiError, isSignedOutError } from '@/lib/api-client'
-import { type CurrentUser, getMe, signIn, signOut, type SignInBody } from './api'
+import {
+  changePassword,
+  type ChangePasswordBody,
+  type CurrentUser,
+  getMe,
+  signIn,
+  signOut,
+  type SignInBody,
+} from './api'
 
 export const meKey = ['me'] as const
 
 /** The signed-in user, or null when nobody is signed in. Other errors stay errors. */
 export function useMe() {
+  const queryClient = useQueryClient()
   return useQuery<CurrentUser | null, ApiError>({
     queryKey: meKey,
     queryFn: async () => {
       try {
         return await getMe()
       } catch (error) {
-        if (isSignedOutError(error)) return null
-        throw error
+        if (!isSignedOutError(error)) throw error
+        // The session has ended: no page may keep showing the previous user's data.
+        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] })
+        return null
       }
     },
     retry: false,
     staleTime: Infinity,
+    // Ask the server again each time the user comes back to this tab, so a session ended
+    // elsewhere (sign-out, password change, timeout) closes the page at once. Only on return,
+    // never on a timer: each check counts as activity and would defeat the idle timeout.
+    refetchOnWindowFocus: 'always',
   })
 }
 
@@ -41,6 +56,10 @@ export function useSignIn() {
       queryClient.setQueryData(meKey, user)
     },
   })
+}
+
+export function useChangePassword() {
+  return useMutation<void, ApiError, ChangePasswordBody>({ mutationFn: changePassword })
 }
 
 export function useSignOut() {

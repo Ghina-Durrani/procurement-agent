@@ -1,5 +1,5 @@
-import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { focusManager, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -158,6 +158,41 @@ describe('Signed in', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Home' }))
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByText('Demo Manager')).not.toBeInTheDocument()
+  })
+})
+
+describe('Coming back to the tab', () => {
+  it('shows sign-in at once when the session ended elsewhere, without a reload', async () => {
+    const session = sessionServer()
+    renderApp('/reviews')
+    await userEvent.type(await screen.findByLabelText('Email'), 'demo.manager@example.test')
+    await userEvent.type(screen.getByLabelText('Password'), 'correct horse battery staple')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Review page')).toBeInTheDocument()
+
+    // The password is changed in another browser; this tab is in the background.
+    session.endSession()
+    act(() => focusManager.setFocused(false))
+    act(() => focusManager.setFocused(true))
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByText('Review page')).not.toBeInTheDocument()
+    act(() => focusManager.setFocused(undefined))
+  })
+
+  it('stays on the page when the session is still valid', async () => {
+    sessionServer()
+    renderApp('/reviews')
+    await userEvent.type(await screen.findByLabelText('Email'), 'demo.manager@example.test')
+    await userEvent.type(screen.getByLabelText('Password'), 'correct horse battery staple')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Review page')).toBeInTheDocument()
+
+    act(() => focusManager.setFocused(false))
+    act(() => focusManager.setFocused(true))
+    expect(await screen.findByText('Review page')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
+    act(() => focusManager.setFocused(undefined))
   })
 })
 
