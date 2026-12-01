@@ -1,8 +1,8 @@
 """Fixtures for the API tests: the real app, the real migrations, one rolled-back transaction.
 
 The test database fixtures are reused from tests/db, so these tests also need PostgreSQL
-(marker `integration`). Each test acts as a user it creates, through the same
-development-only stand-in the running app uses (D-058).
+(marker `integration`). Each test acts as a user it creates, through a real sign-in session
+cookie, checked by the same code the running app uses (D-011).
 """
 from collections.abc import Callable, Iterator
 
@@ -16,8 +16,10 @@ from app.main import create_app
 from app.models import User
 from app.services.extraction import FakeLLMClient
 from app.services.intake.llm import IntakeLLM
+from tests.api.auth_helpers import ACTIVE_DB, headers_as, session_cookie_for  # noqa: F401
 
 TEST_AI_LABEL = "fake (test)"
+APP_ORIGIN = "http://localhost:5173"
 
 
 class ScriptedAI:
@@ -45,7 +47,6 @@ def client(
     session: Session, monkeypatch: pytest.MonkeyPatch, ai: ScriptedAI  # noqa: F811
 ) -> Iterator[TestClient]:
     monkeypatch.setenv("APP_ENV", "development")
-    monkeypatch.delenv("DEMO_USER_EMAIL", raising=False)
     get_settings.cache_clear()
     app = create_app()
 
@@ -54,17 +55,26 @@ def client(
 
     app.dependency_overrides[db_session] = _session
     app.dependency_overrides[get_intake_llm] = ai.intake  # never the real model in tests
-    with TestClient(app) as test_client:
+    # A browser on the Vite dev server sends this Origin with every POST (origin check, D-011).
+    with TestClient(app, headers={"Origin": APP_ORIGIN}) as test_client:
         yield test_client
     get_settings.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def _db_for_sign_in(session: Session) -> Iterator[None]:  # noqa: F811
+    # Lets module-level test helpers (headers_as) open sessions in this test's database.
+    ACTIVE_DB.append(session)
+    yield
+    ACTIVE_DB.clear()
+
+
 @pytest.fixture()
-def act_as(monkeypatch: pytest.MonkeyPatch) -> Callable[[User], None]:
-    """Make every following API call act as this user."""
+def act_as(client: TestClient, session: Session) -> Callable[[User], None]:  # noqa: F811
+    """Make every following API call act as this user, through a real session cookie."""
 
     def _act_as(user: User) -> None:
-        monkeypatch.setenv("DEMO_USER_EMAIL", user.email)
-        get_settings.cache_clear()
+        name, token = session_cookie_for(session, user)
+        client.cookies.set(name, token)
 
     return _act_as

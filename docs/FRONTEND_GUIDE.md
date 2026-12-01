@@ -91,7 +91,7 @@ A feature may import from `@/components`, `@/lib`, and other features' `index.ts
 
 ## 6. Environment and commands
 
-- `frontend/.env.example`: `VITE_API_BASE_URL=http://127.0.0.1:8000`. Copy to `frontend/.env.local` for overrides; never commit it. Only `VITE_`-prefixed variables reach the browser, so **never put a secret in one**.
+- `frontend/.env.example`: `VITE_API_BASE_URL=` (empty): the app calls `/api` on its own origin and the Vite dev server proxies it to the backend, so the HttpOnly session cookie is first-party (D-011). Sign-in lives in `features/auth` (`LoginPage`, `RequireAuth` route guard, `UserMenu`, `createAppQueryClient`, which sends the user to sign-in when any call answers 401). Tests set `VITE_API_BASE_URL` to `http://127.0.0.1:8000` in `vite.config.ts`. Copy to `frontend/.env.local` for overrides; never commit it. Only `VITE_`-prefixed variables reach the browser, so **never put a secret in one**.
 - All commands run from `frontend/` (see `CLAUDE.md` §4). `npm install` (not `npm ci --ignore-scripts`) is required once so Husky installs the pre-commit hook.
 - Pre-commit runs `eslint --fix` + `prettier --write` on staged files. If it fails, fix the cause; do not bypass with `--no-verify`.
 - `npm audit` currently reports 7 moderate findings (not yet triaged). Do not run `npm audit fix --force`; triage and record the outcome in `PROJECT_STATUS.md`.

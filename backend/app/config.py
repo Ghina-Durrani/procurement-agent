@@ -30,9 +30,17 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-oss-120b"
     llm_timeout_seconds: float = 30.0
 
-    # Development-only stand-in for login (D-058): the email of the seeded demo user that
-    # every API call acts as. Ignored outside development, where calls are refused.
+    # Demo seed only (D-058, D-011): the demo employee's email, and the one password given to
+    # every demo user. The password lives only in each person's .env, never in Git.
     demo_user_email: str | None = None
+    demo_user_password: SecretStr | None = None
+
+    # Login sessions (D-011). A session ends after this much inactivity, and in any case
+    # after the maximum age. Too many wrong passwords pause sign-in for that account.
+    session_idle_minutes: int = 30
+    session_max_hours: int = 8
+    login_max_failures: int = 5
+    login_lock_minutes: int = 15
 
     # Which AI reads submitted requests in the app (D-059). "fake" (default) costs no tokens:
     # it answers only the 30 verified dev cases and fails closed on any other text.

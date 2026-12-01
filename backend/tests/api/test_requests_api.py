@@ -187,30 +187,16 @@ def test_text_that_looks_like_instructions_is_only_stored(
 # --- the current-user stand-in (D-058) ------------------------------------------------------
 
 
-def test_no_configured_demo_user_means_401(client: TestClient) -> None:
+def test_not_signed_in_means_401(client: TestClient) -> None:
     response = client.get(URL)
     assert response.status_code == 401
     assert response.json()["code"] == "UNAUTHENTICATED"
 
 
-def test_unknown_or_inactive_demo_user_means_401(
-    client: TestClient, session: Session, act_as: ActAs
-) -> None:
-    ghost = User(email="nobody@example.test", organization_id=uuid.uuid4(), full_name="x", role="x")
-    act_as(ghost)
-    assert client.get(URL).status_code == 401
-
+def test_inactive_user_means_401(client: TestClient, session: Session, act_as: ActAs) -> None:
     user = make_user(session, make_org(session))
+    act_as(user)
     user.is_active = False
     session.flush()
-    act_as(user)
     assert client.post(URL, json={"message": "Need 1 desk"}).status_code == 401
-
-
-def test_stand_in_is_refused_outside_development(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, employee: User
-) -> None:
-    monkeypatch.setenv("APP_ENV", "production")
-    get_settings.cache_clear()
-    assert client.get(URL).status_code == 401
     assert client.post(URL, json={"message": "Need 1 desk"}).status_code == 401

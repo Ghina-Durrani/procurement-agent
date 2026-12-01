@@ -73,13 +73,3 @@ class ReviewItem(BaseModel):
 
 class ReviewQueue(BaseModel):
     items: list[ReviewItem]
-
-
-class CurrentUserRead(BaseModel):
-    email: str
-    full_name: str
-    role: str
-
-
-class DemoUsers(BaseModel):
-    users: list[CurrentUserRead]

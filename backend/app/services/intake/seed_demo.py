@@ -7,7 +7,8 @@ It creates, once, and reuses after:
   POLICY_RULES.md section 6), with this organization's id;
 - the demo supplier list (approved and blocked) from the same file;
 - one budget for the current year;
-- demo reviewers, one per role the demo settings use (D-065), for the dev user switcher.
+- demo reviewers, one per role the demo settings use (D-065);
+- a password for every demo user, from DEMO_USER_PASSWORD (Argon2id hash only, D-011).
 Synthetic data only. Refuses to run outside development.
 """
 from datetime import date
@@ -20,6 +21,13 @@ from app.config import get_settings
 from app.db.session import get_session_factory
 from app.models import Budget, Organization, PolicyConfig, Supplier, User
 from app.models.enums import SupplierStatus
+from app.services.auth.passwords import (
+    MAX_PASSWORD_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    hash_password,
+    verify_password,
+)
+from app.services.auth.service import revoke_all_sessions
 
 DEMO_ORGANIZATION = "Demo Company (synthetic)"
 DEMO_ROLE = "Requester"
@@ -35,7 +43,9 @@ DEMO_REVIEWERS = (
 )
 
 
-def seed(db: Session, email: str, today: date | None = None) -> User:
+def seed(
+    db: Session, email: str, today: date | None = None, password: str | None = None
+) -> User:
     email = email.strip().lower()
     org = db.scalars(select(Organization).where(Organization.name == DEMO_ORGANIZATION)).one_or_none()
     if org is None:
@@ -51,6 +61,8 @@ def seed(db: Session, email: str, today: date | None = None) -> User:
         raise SystemExit(f"{email} already belongs to another organization; choose another email.")
     _seed_company_data(db, org, user, today or date.today())
     _seed_reviewers(db, org)
+    if password is not None:
+        _set_demo_passwords(db, org, [email, *(r[0] for r in DEMO_REVIEWERS)], password)
     db.commit()
     return user
 
@@ -107,6 +119,21 @@ def _seed_reviewers(db: Session, org: Organization) -> None:
             raise SystemExit(f"{email} already belongs to another organization.")
 
 
+def _set_demo_passwords(db: Session, org: Organization, emails: list[str], password: str) -> None:
+    # Only Argon2id hashes are stored (D-011). A changed password ends the user's open
+    # sessions, as any password change should.
+    db.flush()
+    users = db.scalars(
+        select(User).where(User.organization_id == org.id, User.email.in_(emails))
+    ).all()
+    for user in users:
+        if user.password_hash is None or not verify_password(user.password_hash, password):
+            user.password_hash = hash_password(password)
+            user.failed_login_count = 0
+            user.locked_until = None
+            revoke_all_sessions(db, user)
+
+
 def main() -> int:
     settings = get_settings()
     if settings.app_env != "development":
@@ -115,9 +142,22 @@ def main() -> int:
     if not settings.demo_user_email:
         print("Set DEMO_USER_EMAIL in .env first (for example demo.employee@example.test).")
         return 1
+    password = (
+        settings.demo_user_password.get_secret_value() if settings.demo_user_password else ""
+    )
+    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+        print(
+            f"Set DEMO_USER_PASSWORD in .env first: {MIN_PASSWORD_LENGTH} to "
+            f"{MAX_PASSWORD_LENGTH} characters, used by every demo user to sign in."
+        )
+        return 1
     with get_session_factory()() as db:
-        user = seed(db, settings.demo_user_email)
+        user = seed(db, settings.demo_user_email, password=password)
+    # The password itself is never printed.
     print(f"Demo company ready: {user.email} ({DEMO_ORGANIZATION}).")
+    print("Demo users (all use DEMO_USER_PASSWORD):")
+    for email, name, _ in ((user.email, user.full_name, ""), *DEMO_REVIEWERS):
+        print(f"  {email}  ({name})")
     return 0
 
 

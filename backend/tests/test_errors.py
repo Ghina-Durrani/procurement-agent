@@ -16,7 +16,8 @@ def _client() -> TestClient:
     def missing() -> None:
         raise NotFound("Request not found.")
 
-    return TestClient(app, raise_server_exceptions=False)
+    # Same-origin, as a browser on the app would send it, so the origin check (D-011) passes.
+    return TestClient(app, raise_server_exceptions=False, headers={"Origin": "http://testserver"})
 
 
 def test_unknown_route_uses_the_envelope() -> None:

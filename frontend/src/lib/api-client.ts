@@ -9,30 +9,16 @@ export type ApiError = {
   fieldErrors?: Record<string, string>
 }
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000'
-
-const DEMO_USER_KEY = 'demoUser'
-
 /**
- * Development user switcher (D-065): the demo user to act as, sent as X-Demo-User.
- * Not security: the backend refuses the header outside development. Storage may be
- * unavailable, so every access is guarded.
+ * Empty by default: the API is called on the page's own origin (the Vite dev server proxies
+ * /api to the backend), so the browser sends the HttpOnly session cookie (D-011). The cookie
+ * is never visible to this code.
  */
-export function getDemoUser(): string | null {
-  try {
-    return localStorage.getItem(DEMO_USER_KEY)
-  } catch {
-    return null
-  }
-}
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
-export function setDemoUser(email: string | null): void {
-  try {
-    if (email) localStorage.setItem(DEMO_USER_KEY, email)
-    else localStorage.removeItem(DEMO_USER_KEY)
-  } catch {
-    // Without storage the choice lasts until the page reloads only.
-  }
+/** True when the server says nobody is signed in, or the session has ended. */
+export function isSignedOutError(error: unknown): boolean {
+  return isApiError(error) && error.code === 'UNAUTHENTICATED'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,11 +51,9 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(getDemoUser() ? { 'X-Demo-User': getDemoUser() as string } : {}),
-        ...init?.headers,
-      },
+      // Never send the session cookie to another origin.
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', ...init?.headers },
     })
   } catch {
     throw { code: 'NETWORK_ERROR', message: 'Could not reach the server.' } satisfies ApiError
@@ -78,5 +62,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
     const body: unknown = await response.json().catch(() => null)
     throw toApiError(response.status, body)
   }
+  // 204 No Content (for example sign-out) has no body to read.
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }

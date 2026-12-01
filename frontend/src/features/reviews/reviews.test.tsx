@@ -1,8 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
-import { getDemoUser, setDemoUser } from '@/lib/api-client'
+import { describe, expect, it } from 'vitest'
 import { renderAt } from '@/test/render'
 import { server } from '@/test/server'
 import type { ReviewItem } from './api'
@@ -35,8 +34,6 @@ function anItem(changes: Partial<ReviewItem> = {}): ReviewItem {
     ...changes,
   }
 }
-
-afterEach(() => setDemoUser(null))
 
 describe('Review queue', () => {
   it('shows a waiting request and approves it', async () => {
@@ -120,20 +117,5 @@ describe('Review queue', () => {
     const { container } = renderAt('/reviews')
     expect(await screen.findByText(message)).toBeInTheDocument()
     expect(container.querySelector('img')).toBeNull()
-  })
-
-  it('sends the chosen demo user with every call', async () => {
-    let header: string | null = null
-    server.use(
-      http.get(REVIEWS, ({ request }) => {
-        header = request.headers.get('X-Demo-User')
-        return HttpResponse.json({ items: [] })
-      }),
-    )
-    setDemoUser('demo.manager@example.test')
-    expect(getDemoUser()).toBe('demo.manager@example.test')
-    renderAt('/reviews')
-    expect(await screen.findByText('Nothing is waiting for your review.')).toBeInTheDocument()
-    expect(header).toBe('demo.manager@example.test')
   })
 })

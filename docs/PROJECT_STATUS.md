@@ -34,7 +34,7 @@ employee submits a request in a minimal React form → API receives it → datab
 | 4 | Deterministic policy engine | Done | `backend/app/policy/`, 125 tests; not yet called by any app workflow |
 | 5 | Extraction interface and provider | Done, integrated | Used by the app since slice task 3 (D-059). Clarification loop built 2026-11-28 (D-064), tested with the scripted fake AI only |
 | 6 | Human review and audit | In progress | Review queue built 2026-11-28 (D-065); audit history screen not built |
-| 7 | Minimal UI | In progress | Employee screens: my requests, new request, request details with clarification and reviews; review queue; dev user switcher (D-065) |
+| 7 | Minimal UI | In progress | Sign-in page (D-011); employee screens: my requests, new request, request details with clarification and reviews; review queue |
 | 8 | Evaluation: System A vs System B | In progress | Dev run 1 done; challenge run in progress; final 50-case run waits until near the end (D-057) |
 | 9 | Demo and report readiness | Not started | |
 
@@ -58,6 +58,7 @@ employee submits a request in a minimal React form → API receives it → datab
 | Employee screens (slice tasks 2 and 4): `features/requests` with my requests, new request (React Hook Form + zod) and request details (decision with `PolicyOutcomeBadge`, reasons, missing details, what was read, which AI read it); React Query and react-router set up in `App.tsx`; API types generated from the real OpenAPI schema; `api-client.ts` reads the error envelope (Q-002); CORS (D-060) | branch (`frontend/src/features/requests/`, `src/types/api.generated.ts`) | 17 frontend tests (MSW; an unmocked request fails the test) | All untrusted text is rendered as plain text (tested). Checked against a live backend from the dev origin, and tried in a real browser on Maira's laptop (2026-11-26) |
 | Clarification loop (D-064): fixed questions for the fields POL-001 reports, at most 2 rounds, then human review; `POST /api/v1/requests/{id}/clarifications`; re-extraction on the original plus answers; follow-up questions and answer form on the request details page | branch (`app/services/intake/clarification.py`, `features/requests/components/ClarificationPanel.tsx`) | 15 (`tests/api/test_clarification.py`, need PostgreSQL) + 5 frontend (`clarification.test.tsx`) | Scripted fake AI only. Tried against a running API in fake mode: questions saved, answer saved, then fail-closed `NEEDS_VERIFICATION` (expected, D-064 known limit). Not yet run with live Groq |
 | Review queue (D-065): approvals opened per required role, management ladder plus exact specialist roles, approve/reject with server checks and POL-009 at the `APPROVAL` checkpoint, reject-only for unreadable or incomplete requests; review queue page, reviews on the request page, dev user switcher (`X-Demo-User`) | branch (`app/services/review/`, `app/api/v1/reviews.py`, `app/api/v1/dev.py`, `features/reviews/`, `features/users/`) | 16 (`tests/api/test_reviews.py`, need PostgreSQL) + 7 frontend | Tried against a running API in fake mode: manager refused on own request (POL-009, 403), procurement officer refused on a manager item (403), manager approved the employee's request, senior manager approved the manager's own request, unknown switcher user 401. Not yet tried in a browser |
+| Login (D-011): email and password (Argon2id), database sessions in an HttpOnly SameSite=Strict cookie (30 min idle, 8 h max), sign-out, 5 wrong passwords pause sign-in for 15 min, one message for every failure, Origin check on every POST, security headers; sign-in page, route guard, user menu with sign-out, Vite proxy; dev user switcher and `X-Demo-User` removed | branch (`app/services/auth/`, `app/api/v1/auth.py`, `app/core/security.py`, migration 0007, `features/auth/`) | 32 (`tests/api/test_auth.py`, need PostgreSQL) + 16 frontend (`auth.test.tsx`); every API test now signs in through a real session | Tried against the running servers through the Vite proxy on 2026-12-01: 14 of 14 live checks passed (sign-in, wrong password, unknown email, cookie flags, sign-out ends the old cookie, manager queue, POST without or with a foreign Origin refused, headers). Not yet clicked through in a browser |
 | Frontend scaffold: React 19, Vite 8, TS strict, Tailwind 4, shadcn/ui base components, `PolicyOutcomeBadge`, `apiRequest` client, lint and format rules | `main` | 3 | Checks re-run 2026-11-24 |
 
 ### 3.2 Implemented but not integrated
@@ -76,8 +77,7 @@ Each part below works and is tested **on its own**. No application workflow conn
 
 ### 3.4 Not started
 
-- Real login (D-011); today only the development stand-in exists (D-058).
-- Authentication and role-based access (D-011, Q-004).
+- Role-based display: employees see plain status, reviewers and admins see rule IDs and reasons.
 - Audit event recording by the application.
 - Request states and transitions.
 - Frontend screens: request form, request status, review queue, history.
@@ -137,7 +137,7 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 12. `PROJECT_STATUS.md` fell behind the code between 2026-11-12 and 2026-11-24; fixed by this audit. Keep it updated at each milestone (D-057).
 13. **Safety finding, CH-011 (false allow, both systems): fixed in System B and the app on 2026-11-26 (D-062); confirm with the post-fix run.** "10 webcams at Rs 4,000 each ... total Rs 35,000": no code multiplied quantity by unit price. Now the AI quotes the unit price and code checks the total; a mismatch over 1 % goes to review with the mismatch named.
 14. **Safety finding, CH-027 (false allow, System B): fixed on 2026-11-26 (D-062).** "Metro Furniture or QuickDeal Imports": an AMBIGUOUS supplier skipped the blocked-list check. Now a blocked supplier among open options goes to review; replaying B's saved answers through the fixed code changes only this case.
-15. The development current user (D-058) is not authentication. Anyone who can reach the dev API acts as the demo user. It refuses every call outside development.
+15. ~~The development current user (D-058) is not authentication.~~ Replaced by real login on 2026-12-01 (D-011). Remaining limits: no password reset or change screen, no MFA, no per-IP rate limit (someone who knows an email can pause that account for 15 minutes).
 16. The app's fake AI (default) only knows the 30 dev case texts; any other text fails closed to `HUMAN_REVIEW` (POL-900). Use `EXTRACTION_MODE=live` to try your own text, which spends Groq tokens.
 17. When the amount is missing, the app also shows POL-007 (budget cannot be checked), unlike the experiment, where `context.json` assumes the budget is available (D-059).
 18. Processing runs inside the submit call, so a live AI call adds a few seconds to the response. A background job can come later if needed.
@@ -147,12 +147,13 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 
 ## 8. Next milestone
 
-**Next, in order:** (1) ~~clarification~~ built 2026-11-28 (D-064), needs one live Groq try; (2) the post-fix System B challenge run when Groq allows (development data); (3) ~~review queue~~ built 2026-11-28 (D-065); next: real login (D-011) to replace the dev switcher before FYP-I, then audit history. Proposed, not decided: growing the final test set beyond 50 cases (discuss its cost first: labels to verify and Groq tokens).
+**Next, in order:** (1) ~~clarification~~ built 2026-11-28 (D-064), needs one live Groq try; (2) the post-fix System B challenge run when Groq allows (development data); (3) ~~review queue~~ built 2026-11-28 (D-065); ~~real login~~ built 2026-12-01 (D-011); next before FYP-I (7 December): role-based display, professional UI, audit history page, demo script. Proposed, not decided: growing the final test set beyond 50 cases (discuss its cost first: labels to verify and Groq tokens).
 
 ## 9. Change log (newest first; one line per merged task)
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-12-01 | Haya (with Claude) | Real login (D-011): Argon2id passwords, database sessions in an HttpOnly SameSite=Strict cookie, sign-out, sign-in pause after 5 wrong passwords, Origin check and security headers, sign-in page and route guard; dev user switcher removed; migration 0007; closes Q-004. Backend 778 pass, frontend 48 pass; mypy, typecheck, lint, format, build clean; 14/14 live checks through the Vite proxy |
 | 2026-11-28 | Haya (with Claude) | Withdraw own request (D-066); own requests hidden from the review queue and a clearer POL-009 message; user switcher reloads data as the new user (fix). Backend 747 pass, frontend 35 pass; 12-step browser check in Chrome on a fresh database passed |
 | 2026-11-28 | Haya (with Claude) | Review queue (D-065): approvals per required role, management ladder (senior can decide manager items), exact match for procurement/finance, POL-009 checked by the engine at `APPROVAL`, reject-only for unreadable or incomplete requests, review page, dev user switcher. Backend 739 pass (16 new), frontend 31 pass (7 new); typecheck, lint, format, build clean |
 | 2026-11-28 | Haya (with Claude) | Clarification loop (D-064): questions from POL-001's fields, answer endpoint, re-run on original plus answers, max 2 rounds then human review, answer form on the details page. Backend 723 pass (15 new), frontend 24 pass (5 new); typecheck, lint, format, build clean |

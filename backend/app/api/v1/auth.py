@@ -1,0 +1,60 @@
+"""Sign in, sign out, and who am I (D-011). Thin router; the rules live in services/auth."""
+from fastapi import APIRouter, Request, Response, status
+
+from app.api.deps import CurrentUser, DbSession
+from app.config import get_settings
+from app.schemas.auth import CurrentUserRead, SignInRequest
+from app.services.auth.service import (
+    cookie_is_secure,
+    session_cookie_name,
+    sign_in,
+    sign_out,
+)
+
+router = APIRouter(tags=["auth"])
+
+
+def _read(user: CurrentUser) -> CurrentUserRead:
+    return CurrentUserRead(email=user.email, full_name=user.full_name, role=user.role)
+
+
+def _no_store(response: Response) -> None:
+    # Answers about who is signed in must never be cached by the browser or a proxy.
+    response.headers["Cache-Control"] = "no-store"
+
+
+@router.post("/auth/login", response_model=CurrentUserRead)
+def login(body: SignInRequest, db: DbSession, response: Response) -> CurrentUserRead:
+    settings = get_settings()
+    result = sign_in(db, body.email, body.password, settings)
+    response.set_cookie(
+        session_cookie_name(settings),
+        result.token,
+        max_age=settings.session_max_hours * 3600,
+        path="/",
+        # JavaScript cannot read it (XSS cannot steal it); sent only over HTTPS outside
+        # development; never sent with requests started by other sites (CSRF).
+        httponly=True,
+        secure=cookie_is_secure(settings),
+        samesite="strict",
+    )
+    _no_store(response)
+    return _read(result.user)
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(request: Request, db: DbSession, response: Response) -> None:
+    # Works even when the session has already ended, so the browser can always clear it.
+    settings = get_settings()
+    name = session_cookie_name(settings)
+    sign_out(db, request.cookies.get(name), settings)
+    response.delete_cookie(
+        name, path="/", httponly=True, secure=cookie_is_secure(settings), samesite="strict"
+    )
+    _no_store(response)
+
+
+@router.get("/me", response_model=CurrentUserRead)
+def me(user: CurrentUser, response: Response) -> CurrentUserRead:
+    _no_store(response)
+    return _read(user)

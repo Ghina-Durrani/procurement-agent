@@ -44,7 +44,7 @@ The backend is the source of truth. Pydantic schemas → FastAPI OpenAPI → `np
 
 | Topic | Rule |
 |---|---|
-| Base URL | `http://127.0.0.1:8000` in development; frontend reads `VITE_API_BASE_URL` (IN REPO) |
+| Base URL | `http://127.0.0.1:8000` in development; the browser app calls `/api` on its own origin through the Vite proxy (`VITE_API_BASE_URL` empty, D-011) |
 | Health | `GET /health` → `{"status": "ok"}`, unversioned (IN REPO) |
 | Feature routes | Prefixed `/api/v1/...`, plural nouns: `/api/v1/requests`, `/api/v1/requests/{request_id}` |
 | JSON field names | `snake_case` on the wire. No automatic case conversion in the client |

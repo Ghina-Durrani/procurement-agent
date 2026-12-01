@@ -53,7 +53,7 @@ Put new work in new files inside your own feature folder wherever possible.
 | Install backend deps | `backend/` | `pip install -r requirements.txt` |
 | Start database | repo root | `docker compose up -d` (check: `docker compose ps`) |
 | Create/update tables | `backend/` | `alembic upgrade head` (database must be running) |
-| Demo company (once) | `backend/` | `python -m app.services.intake.seed_demo` (needs `DEMO_USER_EMAIL` in `.env`, D-058) |
+| Demo company (once) | `backend/` | `python -m app.services.intake.seed_demo` (needs `DEMO_USER_EMAIL` and `DEMO_USER_PASSWORD` in `.env`; run again after changing the password, D-011) |
 | Run API | `backend/` | `uvicorn app.main:app --reload` (http://127.0.0.1:8000, docs at `/docs` in development) |
 | Backend tests | `backend/` | `pytest` |
 | Install frontend deps | `frontend/` | `npm install` (this also installs the Git pre-commit hook) |
@@ -63,7 +63,7 @@ Put new work in new files inside your own feature folder wherever possible.
 
 Backend commands must be run from `backend/`: `pytest.ini` and the `.env` path (`../.env`) are relative to it.
 
-To run the app, `.env` needs (see `.env.example`): `DEMO_USER_EMAIL=demo.employee@example.test` and `EXTRACTION_MODE=fake` (no AI tokens; `live` calls Groq, D-059). Never open, print or change `LLM_API_KEY`.
+To run the app, `.env` needs (see `.env.example`): `DEMO_USER_EMAIL=demo.employee@example.test`, `DEMO_USER_PASSWORD=` (your own, 12+ characters; every demo user signs in with it at http://localhost:5173/login, D-011) and `EXTRACTION_MODE=fake` (no AI tokens; `live` calls Groq, D-059). Never open, print or change `LLM_API_KEY`.
 
 ## 5. Adding a feature: checklist
 

@@ -2,11 +2,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1.dev import router as dev_router
+from app.api.v1.auth import router as auth_router
 from app.api.v1.requests import router as requests_router
 from app.api.v1.reviews import router as reviews_router
 from app.config import get_settings
 from app.core.errors import install_error_handlers
+from app.core.security import install_security
 
 
 def create_app() -> FastAPI:
@@ -27,18 +28,20 @@ def create_app() -> FastAPI:
         # Says nothing about internals; only that the app is running.
         return {"status": "ok"}
 
-    # Only the listed browser origins may call the API (Q-003); no cookies are used yet.
+    # Origin check for state-changing calls and security headers (D-011).
+    install_security(app, settings.cors_origins)
+    # Only the listed browser origins may call the API (Q-003). The browser app reaches the
+    # API through the Vite proxy (same origin), so credentials are never allowed cross-origin.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST"],
-        # X-Demo-User: development user switcher (D-065); refused outside development.
-        allow_headers=["Content-Type", "X-Demo-User"],
+        allow_headers=["Content-Type"],
     )
     install_error_handlers(app)
+    app.include_router(auth_router, prefix="/api/v1")
     app.include_router(requests_router, prefix="/api/v1")
     app.include_router(reviews_router, prefix="/api/v1")
-    app.include_router(dev_router, prefix="/api/v1")
     return app
 
 

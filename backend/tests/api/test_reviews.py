@@ -1,7 +1,7 @@
 """The review queue (D-065): who sees what, who may decide, and what a decision does.
 
-Every user is real and goes through the same development stand-in as the app (D-058); the
-user switcher header `X-Demo-User` picks the reviewer. The AI is always the scripted fake.
+Every user is real and signs in through a real session cookie (D-011); `as_` picks the
+reviewer for one call. The AI is always the scripted fake.
 """
 import uuid
 from decimal import Decimal
@@ -11,12 +11,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
 from app.models import Approval, AuditEvent, PolicyEvaluation, ProcurementRequest, User
 from app.models.enums import ApprovalDecision
 from app.policy import Checkpoint
 from app.services.extraction import LLMRateLimited, scripted_reply
 from app.services.intake.seed_demo import seed
+from tests.api.auth_helpers import headers_as
 from tests.api.conftest import ScriptedAI
 from tests.db.db_factories import make_org, make_user
 
@@ -67,7 +67,8 @@ def employee(session: Session, act_as) -> User:  # type: ignore[no-untyped-def]
 
 
 def as_(email: str | None) -> dict[str, str]:
-    return {"X-Demo-User": email} if email else {}
+    """Headers that act as this user for one call (None: the employee in the cookie jar)."""
+    return headers_as(email)
 
 
 def submit(client: TestClient, ai: ScriptedAI, case: tuple[str, str], who: str | None = None) -> dict:  # type: ignore[type-arg]
@@ -352,34 +353,35 @@ def test_unknown_item_or_another_company_is_not_found(
     assert decide(client, MANAGER, str(uuid.uuid4()), "APPROVED").status_code == 404
     request_id = submit(client, ai, MANAGER_LEVEL)["id"]
     approval_id = item_for(client, MANAGER, request_id)["approval_id"]
-    # A manager of another company: the switcher refuses them, and so would the queue.
+    # A signed-in manager of another company: their queue never shows the item, and deciding
+    # it answers as if it did not exist (the other company's existence is never revealed).
     org = make_org(session)
     outsider = make_user(session, org, role="MANAGER")
-    assert decide(client, outsider.email, approval_id, "APPROVED").status_code == 401
+    assert queue(client, outsider.email) == []
+    assert decide(client, outsider.email, approval_id, "APPROVED").status_code == 404
+    assert detail(client, request_id)["status"] == "AWAITING_APPROVAL"
 
 
-def test_switcher_accepts_only_active_users_of_the_demo_company(
+def test_each_session_acts_as_its_own_user(
     client: TestClient, session: Session, employee: User
 ) -> None:
     assert client.get("/api/v1/me").json()["email"] == employee.email
-    me = client.get("/api/v1/me", headers=as_(MANAGER.upper())).json()
+    me = client.get("/api/v1/me", headers=as_(MANAGER)).json()
     assert me == {"email": MANAGER, "full_name": "Demo Manager", "role": "MANAGER"}
     assert client.get("/api/v1/me", headers=as_("nobody@example.test")).status_code == 401
 
+    finance = as_(FINANCE)
     inactive = session.scalars(select(User).where(User.email == FINANCE)).one()
     inactive.is_active = False
     session.flush()
-    assert client.get("/api/v1/me", headers=as_(FINANCE)).status_code == 401
-
-    users = client.get("/api/v1/dev/users").json()["users"]
-    assert {u["role"] for u in users} >= {"Requester", "MANAGER", "SENIOR_MANAGER", "PROCUREMENT_OFFICER"}
+    assert client.get("/api/v1/me", headers=finance).status_code == 401
 
 
-def test_switcher_is_refused_outside_development(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, employee: User
-) -> None:
-    monkeypatch.setenv("APP_ENV", "production")
-    get_settings.cache_clear()
-    assert client.get("/api/v1/reviews", headers=as_(MANAGER)).status_code == 401
-    assert client.get("/api/v1/me", headers=as_(MANAGER)).status_code == 401
+def test_the_old_switcher_header_is_ignored(client: TestClient, employee: User) -> None:
+    # D-065's X-Demo-User picked any demo user; it must no longer change who is acting.
+    response = client.get("/api/v1/me", headers={"X-Demo-User": MANAGER})
+    assert response.json()["email"] == employee.email
+    client.cookies.clear()
+    assert client.get("/api/v1/reviews", headers={"X-Demo-User": MANAGER}).status_code == 401
+    assert client.get("/api/v1/dev/users").status_code == 404
 
