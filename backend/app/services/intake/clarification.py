@@ -27,6 +27,9 @@ from .llm import IntakeLLM
 # D-031 / D-057: at most two rounds, then a person decides.
 MAX_ROUNDS = 2
 
+# The "field" of a question a reviewer wrote (D-068), so screens can show who asked it.
+REVIEWER_QUESTION_FIELD = "reviewer_question"
+
 # One answer is short: it fills in a few details. Together with the original message
 # (at most max_message_chars) the text sent to the AI stays bounded.
 MAX_ANSWER_CHARS = 1000

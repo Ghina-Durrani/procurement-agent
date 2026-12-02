@@ -18,6 +18,7 @@ lacks required details (POL-001): approving would clear a purchase nobody can de
 reviewer rejects with a comment and the employee sends a clear request.
 """
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -25,17 +26,26 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, Forbidden, NotFound
-from app.models import Approval, AuditEvent, PolicyEvaluation, ProcurementRequest, User
+from app.models import (
+    Approval,
+    AuditEvent,
+    Clarification,
+    PolicyEvaluation,
+    ProcurementRequest,
+    User,
+)
 from app.models.enums import ActorType, ApprovalDecision, RequestStatus
 from app.policy import Checkpoint, PolicyInput, PolicyOutcome, evaluate
 from app.services.intake import company_facts
+
+from app.services.intake.clarification import MAX_ROUNDS, REVIEWER_QUESTION_FIELD
 
 from .roles import roles_user_can_decide
 
 # Used when the settings cannot be read: someone must still look at the request.
 FALLBACK_REVIEWER_ROLE = "PROCUREMENT_OFFICER"
 
-_UNDER_REVIEW = (RequestStatus.AWAITING_APPROVAL, RequestStatus.NEEDS_VERIFICATION)
+UNDER_REVIEW = (RequestStatus.AWAITING_APPROVAL, RequestStatus.NEEDS_VERIFICATION)
 
 
 def reviewer_roles(
@@ -97,7 +107,7 @@ def queue_for(db: Session, user: User) -> list[QueueItem]:
             Approval.organization_id == user.organization_id,
             Approval.decision == ApprovalDecision.PENDING,
             func.upper(Approval.required_role).in_(allowed),
-            ProcurementRequest.status.in_(_UNDER_REVIEW),
+            ProcurementRequest.status.in_(UNDER_REVIEW),
             # Own requests are hidden; POL-009 below still refuses a decision sent directly.
             ProcurementRequest.requester_id != user.id,
         )
@@ -140,14 +150,26 @@ def approvals_of(db: Session, request: ProcurementRequest) -> list[tuple[Approva
     return [(approval, decider) for approval, decider in rows]
 
 
-def decide(
+@dataclass
+class CheckedItem:
+    approval: Approval
+    request: ProcurementRequest
+    evaluation: PolicyEvaluation
+
+
+def _check_reviewer_action(
     db: Session,
     user: User,
     approval_id: uuid.UUID,
-    decision: ApprovalDecision,
-    comment: str | None,
-) -> ProcurementRequest:
-    """Record one reviewer's decision after every server-side check."""
+    action: str,
+    before_policy: Callable[[ProcurementRequest, PolicyEvaluation], None] | None = None,
+) -> CheckedItem:
+    """Every server-side check a reviewer's action on one item needs, rows locked.
+
+    Same organization (404), role (403), still pending (409), still the request's current
+    review (409), then POL-009 through the policy engine at the APPROVAL checkpoint, saved
+    either way; a refused attempt is audited.
+    """
     approval = db.scalars(
         select(Approval)
         .where(Approval.id == approval_id, Approval.organization_id == user.organization_id)
@@ -171,12 +193,10 @@ def decide(
     if approval.decision is not ApprovalDecision.PENDING:
         raise Conflict("This item was already decided.")
     evaluation = _latest_intake(db, request)
-    if request.status not in _UNDER_REVIEW or evaluation is None or evaluation.id != approval.policy_evaluation_id:
+    if request.status not in UNDER_REVIEW or evaluation is None or evaluation.id != approval.policy_evaluation_id:
         raise Conflict("This request is no longer waiting for this review.")
-    if decision is ApprovalDecision.APPROVED:
-        refusal = approve_refusal(request, evaluation)
-        if refusal:
-            raise Conflict(refusal)
+    if before_policy is not None:
+        before_policy(request, evaluation)
 
     # POL-009 from the policy engine, the only place that decides policy. Saved either way.
     check_input = PolicyInput(
@@ -208,14 +228,39 @@ def decide(
             request,
             user,
             "REVIEW_DECISION_REFUSED",
-            {"approval_id": str(approval.id), "rules": sorted(set(check.triggered_rule_ids))},
+            {
+                "approval_id": str(approval.id),
+                "action": action,
+                "rules": sorted(set(check.triggered_rule_ids)),
+            },
         )
         db.commit()  # the refused attempt stays on record
         if "POL-009" in check.triggered_rule_ids:
-            # The engine's reason speaks of approving; a rejection is refused the same way.
-            raise Forbidden("You cannot approve or reject your own request.")
+            # The engine's reason speaks of approving; every review action is refused alike.
+            if action in (ApprovalDecision.APPROVED.value, ApprovalDecision.REJECTED.value):
+                raise Forbidden("You cannot approve or reject your own request.")
+            raise Forbidden("You cannot review your own request.")
         reasons = " ".join(rule.reason for rule in check.triggered_rules)
         raise Forbidden(reasons or "This decision is not allowed.")
+    return CheckedItem(approval, request, evaluation)
+
+
+def decide(
+    db: Session,
+    user: User,
+    approval_id: uuid.UUID,
+    decision: ApprovalDecision,
+    comment: str | None,
+) -> ProcurementRequest:
+    """Record one reviewer's decision after every server-side check."""
+    def approve_allowed(request: ProcurementRequest, evaluation: PolicyEvaluation) -> None:
+        if decision is ApprovalDecision.APPROVED:
+            refusal = approve_refusal(request, evaluation)
+            if refusal:
+                raise Conflict(refusal)
+
+    checked = _check_reviewer_action(db, user, approval_id, decision.value, approve_allowed)
+    approval, request = checked.approval, checked.request
 
     now = datetime.now(UTC)
     approval.decision = decision
@@ -251,6 +296,59 @@ def decide(
             "approval_id": str(approval.id),
             "required_role": approval.required_role,
             "decision": decision.value,
+            "from_status": previous.value,
+            "to_status": request.status.value,
+        },
+    )
+    db.commit()
+    db.refresh(request)
+    return request
+
+
+MAX_REVIEWER_QUESTION_CHARS = 500
+
+
+def request_more_details(
+    db: Session, user: User, approval_id: uuid.UUID, question: str
+) -> ProcurementRequest:
+    """A reviewer sends the request back to the requester with one question (D-068).
+
+    The same checks as a decision run first. The question opens the next clarification round
+    (the limit of 2 rounds counts system and reviewer questions together), the request goes
+    to NEEDS_CLARIFICATION and leaves the queue. The requester's answer runs the whole
+    pipeline again, so a new decision and new review items follow; this item stays PENDING
+    but is no longer the current review, exactly like any re-evaluated request.
+    """
+    question = question.strip()
+    checked = _check_reviewer_action(db, user, approval_id, "MORE_DETAILS_REQUESTED")
+    request = checked.request
+    if request.clarification_round >= MAX_ROUNDS:
+        raise Conflict(
+            f"This request already had {MAX_ROUNDS} rounds of questions. Approve or reject it."
+        )
+    request.clarification_round += 1
+    db.add(
+        Clarification(
+            organization_id=request.organization_id,
+            request_id=request.id,
+            round_number=request.clarification_round,
+            # A person's question, shown to the requester as plain text. Never policy.
+            questions=[
+                {"field": REVIEWER_QUESTION_FIELD, "question": question, "asked_by": user.full_name}
+            ],
+        )
+    )
+    previous = request.status
+    request.status = RequestStatus.NEEDS_CLARIFICATION
+    _audit(
+        db,
+        request,
+        user,
+        "MORE_DETAILS_REQUESTED",
+        {
+            "approval_id": str(checked.approval.id),
+            "round": request.clarification_round,
+            "question_chars": len(question),
             "from_status": previous.value,
             "to_status": request.status.value,
         },

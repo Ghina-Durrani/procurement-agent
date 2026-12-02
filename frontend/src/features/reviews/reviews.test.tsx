@@ -76,6 +76,51 @@ describe('Review queue', () => {
     expect(sent).toEqual({ decision: 'REJECTED', comment: 'Use the old chairs.' })
   })
 
+  it('sends the request back to the requester with a question', async () => {
+    let sent: unknown = null
+    server.use(
+      http.get(REVIEWS, () => HttpResponse.json({ items: [anItem()] })),
+      http.post(`${REVIEWS}/a1/more-details`, async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ items: [] })
+      }),
+    )
+    renderAt('/reviews')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask for more details' }))
+    const send = screen.getByRole('button', { name: 'Send question' })
+    expect(send).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('What do you need to know?'), 'Which model?')
+    await userEvent.click(send)
+    expect(await screen.findByText('Nothing is waiting for your review.')).toBeInTheDocument()
+    expect(sent).toEqual({ question: 'Which model?' })
+  })
+
+  it('shows why the server refused to send a question', async () => {
+    server.use(
+      http.get(REVIEWS, () => HttpResponse.json({ items: [anItem()] })),
+      http.post(`${REVIEWS}/a1/more-details`, () =>
+        HttpResponse.json(
+          {
+            code: 'CONFLICT',
+            message: 'This request already had 2 rounds of questions. Approve or reject it.',
+            field_errors: null,
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+    renderAt('/reviews')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask for more details' }))
+    await userEvent.type(screen.getByLabelText('What do you need to know?'), 'Which model?')
+    await userEvent.click(screen.getByRole('button', { name: 'Send question' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('2 rounds of questions')
+    // Cancel goes back to the three choices and clears the error.
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('cannot approve an unreadable request, and explains why', async () => {
     const reason = 'The system could not read this request reliably; it can only be rejected.'
     server.use(

@@ -13,15 +13,20 @@ from app.services.auth.service import (
     sign_in,
     sign_out,
 )
+from app.services.audit.history import is_auditor
 from app.services.intake.visibility import is_reviewer
 
 router = APIRouter(tags=["auth"])
 
 
 def _read(db: Session, user: User) -> CurrentUserRead:
-    # can_review is a UX hint for showing the review queue; the server checks every call.
+    # can_review and can_audit are UX hints for showing pages; the server checks every call.
     return CurrentUserRead(
-        email=user.email, full_name=user.full_name, role=user.role, can_review=is_reviewer(db, user)
+        email=user.email,
+        full_name=user.full_name,
+        role=user.role,
+        can_review=is_reviewer(db, user),
+        can_audit=is_auditor(db, user),
     )
 
 

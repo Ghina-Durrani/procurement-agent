@@ -139,6 +139,14 @@ def _process(db: Session, request: ProcurementRequest, llm: IntakeLLM) -> None:
     request.missing_fields = list(extraction.missing_fields)
     nothing_read = _nothing_read(extraction)
     can_ask = request.clarification_round < clarification.MAX_ROUNDS
+    # Recorded before the decision events, so the audit trail reads in the order things
+    # happened: the request was read, then the rules were checked (D-069).
+    _audit(
+        db,
+        request,
+        "EXTRACTION_COMPLETED",
+        {"extraction_status": extraction.status.value, "model": llm.label},
+    )
     _save_decision(
         db,
         request,
@@ -156,12 +164,6 @@ def _process(db: Session, request: ProcurementRequest, llm: IntakeLLM) -> None:
             rules.missing_required_fields(policy_input, config),
             dict(extraction.field_conflicts),
         )
-    _audit(
-        db,
-        request,
-        "EXTRACTION_COMPLETED",
-        {"extraction_status": extraction.status.value, "model": llm.label},
-    )
     db.commit()
 
 

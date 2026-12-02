@@ -63,7 +63,8 @@ def test_correct_password_signs_in_with_a_protected_cookie(
     assert response.status_code == 200
     # No company settings in this test: nobody counts as a reviewer (fail closed, D-067).
     assert response.json() == {
-        "email": user.email, "full_name": user.full_name, "role": "MANAGER", "can_review": False
+        "email": user.email, "full_name": user.full_name, "role": "MANAGER", "can_review": False,
+        "can_audit": False,
     }
     assert response.headers["cache-control"] == "no-store"
 

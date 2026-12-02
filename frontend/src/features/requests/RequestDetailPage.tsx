@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router'
 import { Skeleton } from '@/components/ui/skeleton'
+import { RequestHistoryPanel } from '@/features/audit'
 import { ApprovalsPanel } from './components/ApprovalsPanel'
 import { ClarificationPanel } from './components/ClarificationPanel'
 import { DecisionPanel } from './components/DecisionPanel'
@@ -56,6 +57,7 @@ export function RequestDetailPage() {
               <FieldTable fields={request.data.fields} />
             </section>
           )}
+          <RequestHistoryPanel requestId={request.data.id} />
         </>
       )}
     </div>

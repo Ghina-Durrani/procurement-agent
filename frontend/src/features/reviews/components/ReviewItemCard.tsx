@@ -1,12 +1,15 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { fieldName, formatDate, groupRules } from '@/features/requests'
 import type { ReviewItem } from '../api'
-import { useDecideReview } from '../hooks'
+import { useAskForMoreDetails, useDecideReview } from '../hooks'
 
 const MAX_COMMENT_CHARS = 1000
+/** Mirrors the backend MAX_REVIEWER_QUESTION_CHARS; the server stays the authority. */
+const MAX_QUESTION_CHARS = 500
 
 /**
  * One request waiting for this reviewer. All request text is untrusted and shown as plain
@@ -14,9 +17,18 @@ const MAX_COMMENT_CHARS = 1000
  */
 export function ReviewItemCard({ item }: { item: ReviewItem }) {
   const decide = useDecideReview(item.approval_id)
-  const [comment, setComment] = useState('')
-  const [rejecting, setRejecting] = useState(false)
-  const commentId = `comment-${item.approval_id}`
+  const ask = useAskForMoreDetails(item.approval_id)
+  const [mode, setMode] = useState<'idle' | 'rejecting' | 'asking'>('idle')
+  const [text, setText] = useState('')
+  const textId = `review-text-${item.approval_id}`
+  const busy = decide.isPending || ask.isPending
+  const error = decide.error ?? ask.error
+  const open = (next: 'idle' | 'rejecting' | 'asking') => {
+    setMode(next)
+    setText('')
+    decide.reset()
+    ask.reset()
+  }
   const amount =
     item.estimated_total !== null ? `${item.estimated_total} ${item.currency ?? ''}`.trim() : null
 
@@ -58,50 +70,85 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
         <p className="text-sm text-muted-foreground">{item.approve_blocked_reason}</p>
       )}
 
-      {rejecting && (
+      {mode !== 'idle' && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={commentId}>Why is it rejected?</Label>
+          <Label htmlFor={textId}>
+            {mode === 'rejecting' ? 'Why is it rejected?' : 'What do you need to know?'}
+          </Label>
           <Textarea
-            id={commentId}
+            id={textId}
             rows={2}
-            maxLength={MAX_COMMENT_CHARS}
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
+            maxLength={mode === 'rejecting' ? MAX_COMMENT_CHARS : MAX_QUESTION_CHARS}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
           />
+          {mode === 'asking' && (
+            <p className="text-sm text-muted-foreground">
+              The request goes back to the requester. Their answer is checked again, and the request
+              comes back for review.
+            </p>
+          )}
         </div>
       )}
-      {decide.error && (
+      {error && (
         <p role="alert" className="text-sm text-destructive">
-          {decide.error.fieldErrors
-            ? Object.values(decide.error.fieldErrors).join(' ')
-            : decide.error.message}
+          {error.fieldErrors ? Object.values(error.fieldErrors).join(' ') : error.message}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {!rejecting && (
-          <Button
-            disabled={decide.isPending || Boolean(item.approve_blocked_reason)}
-            onClick={() => decide.mutate({ decision: 'APPROVED' })}
-          >
-            Approve
-          </Button>
-        )}
-        {rejecting ? (
+        {mode === 'idle' && (
           <>
             <Button
-              variant="destructive"
-              disabled={decide.isPending || !comment.trim()}
-              onClick={() => decide.mutate({ decision: 'REJECTED', comment })}
+              disabled={busy || Boolean(item.approve_blocked_reason)}
+              onClick={() =>
+                decide.mutate(
+                  { decision: 'APPROVED' },
+                  { onSuccess: () => toast.success('Approved.') },
+                )
+              }
             >
-              Confirm reject
+              Approve
             </Button>
-            <Button variant="outline" onClick={() => setRejecting(false)}>
-              Cancel
+            <Button variant="outline" onClick={() => open('rejecting')}>
+              Reject
+            </Button>
+            <Button variant="outline" onClick={() => open('asking')}>
+              Ask for more details
             </Button>
           </>
-        ) : (
-          <Button variant="outline" onClick={() => setRejecting(true)}>
-            Reject
+        )}
+        {mode === 'rejecting' && (
+          <Button
+            variant="destructive"
+            disabled={busy || !text.trim()}
+            onClick={() =>
+              decide.mutate(
+                { decision: 'REJECTED', comment: text },
+                { onSuccess: () => toast.success('Rejected. The requester can see your reason.') },
+              )
+            }
+          >
+            Confirm reject
+          </Button>
+        )}
+        {mode === 'asking' && (
+          <Button
+            disabled={busy || !text.trim()}
+            onClick={() =>
+              ask.mutate(
+                { question: text },
+                {
+                  onSuccess: () => toast.success('Sent back to the requester with your question.'),
+                },
+              )
+            }
+          >
+            Send question
+          </Button>
+        )}
+        {mode !== 'idle' && (
+          <Button variant="outline" onClick={() => open('idle')}>
+            Cancel
           </Button>
         )}
       </div>

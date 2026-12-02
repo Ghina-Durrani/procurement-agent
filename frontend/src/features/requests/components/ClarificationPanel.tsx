@@ -11,7 +11,8 @@ import { MAX_ANSWER_CHARS, answerFormSchema, type AnswerFormValues } from '../sc
 type ClarificationPanelProps = { request: RequestDetail }
 
 /**
- * Follow-up questions and the employee's answers (D-064). Questions are fixed system text;
+ * Follow-up questions and the employee's answers (D-064). Questions are fixed system text
+ * or a reviewer's question (D-068);
  * answers are the employee's own words and are shown as plain text only.
  */
 export function ClarificationPanel({ request }: ClarificationPanelProps) {
@@ -48,7 +49,13 @@ function RoundView({ round, total }: { round: ClarificationRound; total: number 
       </p>
       <ul className="list-disc pl-5">
         {round.questions.map((q) => (
-          <li key={q.field}>{q.question}</li>
+          <li key={q.field}>
+            {/* A reviewer's own words (D-068): plain text, like everything people write. */}
+            <span className="break-words whitespace-pre-wrap">{q.question}</span>
+            {q.asked_by && (
+              <span className="text-sm text-muted-foreground"> (asked by {q.asked_by})</span>
+            )}
+          </li>
         ))}
       </ul>
       {round.answer !== null && (

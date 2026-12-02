@@ -64,7 +64,9 @@ class ClarificationAnswer(BaseModel):
 
 class QuestionRead(BaseModel):
     field: str
-    question: str  # fixed system text, never written by the AI
+    # Fixed system text, or a reviewer's own question (D-068); never written by the AI.
+    question: str
+    asked_by: str | None = None  # the reviewer's name; None for the system's questions
 
 
 class ClarificationRead(BaseModel):

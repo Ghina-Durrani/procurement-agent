@@ -5,11 +5,13 @@ import {
   ChangePasswordPage,
   createAppQueryClient,
   LoginPage,
+  RequireAuditor,
   RequireAuth,
   RequireReviewer,
   UserMenu,
   useMe,
 } from '@/features/auth'
+import { AuditLogPage } from '@/features/audit'
 import { MyRequestsPage, NewRequestPage, RequestDetailPage } from '@/features/requests'
 import { ReviewQueuePage } from '@/features/reviews'
 
@@ -35,6 +37,11 @@ function AppShell() {
               Review queue
             </NavLink>
           )}
+          {me.data?.can_audit && (
+            <NavLink to="/audit" className="aria-[current=page]:font-semibold">
+              Audit log
+            </NavLink>
+          )}
         </nav>
       </header>
       <Outlet />
@@ -55,6 +62,9 @@ export default function App() {
               <Route path="/requests/:id" element={<RequestDetailPage />} />
               <Route element={<RequireReviewer />}>
                 <Route path="/reviews" element={<ReviewQueuePage />} />
+              </Route>
+              <Route element={<RequireAuditor />}>
+                <Route path="/audit" element={<AuditLogPage />} />
               </Route>
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="*" element={<p>Page not found.</p>} />

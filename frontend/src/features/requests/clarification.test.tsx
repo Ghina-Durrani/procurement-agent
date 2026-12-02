@@ -46,6 +46,28 @@ describe('Follow-up questions', () => {
     expect(screen.queryByRole('button', { name: 'Send answer' })).not.toBeInTheDocument()
   })
 
+  it("shows a reviewer's question as text with who asked it", async () => {
+    const question = '<b>Which model?</b> Is it only for the meeting room?'
+    const request = aRequest({
+      clarifications: [
+        {
+          round_number: 1,
+          questions: [{ field: 'reviewer_question', question, asked_by: 'Demo Manager' }],
+          answer: null,
+          asked_at: '2026-11-24T10:00:01Z',
+          answered_at: null,
+        },
+      ],
+    })
+    server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))
+    const { container } = renderAt(`/requests/${request.id}`)
+
+    expect(await screen.findByText(question)).toBeInTheDocument()
+    expect(screen.getByText('(asked by Demo Manager)')).toBeInTheDocument()
+    expect(container.querySelector('b')).toBeNull()
+    expect(screen.getByLabelText('Your answer')).toBeInTheDocument()
+  })
+
   it('refuses a blank answer without calling the server', async () => {
     const request = aRequest()
     server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))

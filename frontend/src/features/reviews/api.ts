@@ -17,3 +17,13 @@ export function decideReview(approvalId: string, body: ReviewDecision): Promise<
     body: JSON.stringify(body),
   })
 }
+
+export type MoreDetails = components['schemas']['MoreDetailsIn']
+
+/** Send the request back to its requester with one question (D-068). */
+export function askForMoreDetails(approvalId: string, body: MoreDetails): Promise<ReviewQueue> {
+  return apiRequest<ReviewQueue>(`${PATH}/${encodeURIComponent(approvalId)}/more-details`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}

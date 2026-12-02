@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, status
 
 from app.api.deps import CurrentUser, DbSession, IntakeAI
 from app.models import ProcurementRequest
+from app.models.enums import ApprovalDecision
 from app.schemas.requests import (
     ApprovalRead,
     ClarificationAnswer,
@@ -17,7 +18,7 @@ from app.schemas.requests import (
 from app.services.intake.clarification import answer_clarification, rounds_of
 from app.services.intake.visibility import is_reviewer
 from app.services.intake.withdraw import withdraw_request
-from app.services.review.service import approvals_of
+from app.services.review.service import UNDER_REVIEW, approvals_of
 from app.services.intake.service import (
     get_own_request,
     latest_evaluations,
@@ -36,7 +37,18 @@ def _detail(db: DbSession, user: CurrentUser, request: ProcurementRequest) -> Re
         latest_extraction(db, request),
         evaluation,
         rounds_of(db, request),
-        [ApprovalRead.from_row(a, d) for a, d in approvals_of(db, request)],
+        [
+            ApprovalRead.from_row(a, d)
+            for a, d in approvals_of(db, request)
+            # A pending item counts only while the request is under review and the item
+            # belongs to its current decision; otherwise nobody is acting on it (D-068).
+            if a.decision is not ApprovalDecision.PENDING
+            or (
+                request.status in UNDER_REVIEW
+                and evaluation is not None
+                and a.policy_evaluation_id == evaluation.id
+            )
+        ],
         # Decided on the server from the user's role (D-067); the client cannot ask for more.
         full_details=is_reviewer(db, user),
     )

@@ -368,7 +368,7 @@ def test_each_session_acts_as_its_own_user(
 ) -> None:
     assert client.get("/api/v1/me").json()["email"] == employee.email
     me = client.get("/api/v1/me", headers=as_(MANAGER)).json()
-    assert me == {"email": MANAGER, "full_name": "Demo Manager", "role": "MANAGER", "can_review": True}
+    assert me == {"email": MANAGER, "full_name": "Demo Manager", "role": "MANAGER", "can_review": True, "can_audit": False}
     assert client.get("/api/v1/me", headers=as_("nobody@example.test")).status_code == 401
 
     finance = as_(FINANCE)

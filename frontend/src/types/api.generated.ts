@@ -204,6 +204,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/{approval_id}/more-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask For More Details
+         * @description Send the request back to the requester with a question (D-068); returns the queue.
+         */
+        post: operations["ask_for_more_details_api_v1_reviews__approval_id__more_details_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{request_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Request History
+         * @description What happened to a request, oldest first: its requester, or a reviewer of the company.
+         */
+        get: operations["read_request_history_api_v1_requests__request_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Company Log
+         * @description Every recorded event of the company, newest first. Auditors only.
+         */
+        get: operations["read_company_log_api_v1_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -226,6 +286,36 @@ export interface components {
             decided_at: string | null;
             /** Comment */
             comment: string | null;
+        };
+        /** AuditLog */
+        AuditLog: {
+            /** Items */
+            items: components["schemas"]["AuditLogEntryRead"][];
+            /** Total */
+            total: number;
+        };
+        /** AuditLogEntryRead */
+        AuditLogEntryRead: {
+            /** At */
+            at: string;
+            /** Actor */
+            actor: string;
+            /** Action */
+            action: string;
+            /** Summary */
+            summary: string;
+            /** Status After */
+            status_after: string | null;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number;
+            /** Entity Type */
+            entity_type: string;
+            /** Entity Id */
+            entity_id: string | null;
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -268,6 +358,11 @@ export interface components {
              * @default false
              */
             can_review: boolean;
+            /**
+             * Can Audit
+             * @default false
+             */
+            can_audit: boolean;
         };
         /**
          * DecisionRead
@@ -306,6 +401,31 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HistoryEntryRead */
+        HistoryEntryRead: {
+            /** At */
+            at: string;
+            /** Actor */
+            actor: string;
+            /** Action */
+            action: string;
+            /** Summary */
+            summary: string;
+            /** Status After */
+            status_after: string | null;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * MoreDetailsIn
+         * @description A reviewer's question to the requester (D-068). Plain text, shown as text.
+         */
+        MoreDetailsIn: {
+            /** Question */
+            question: string;
+        };
         /**
          * PolicyOutcome
          * @enum {string}
@@ -322,6 +442,8 @@ export interface components {
             field: string;
             /** Question */
             question: string;
+            /** Asked By */
+            asked_by?: string | null;
         };
         /** RequestCreate */
         RequestCreate: {
@@ -389,6 +511,11 @@ export interface components {
              * @default false
              */
             can_withdraw: boolean;
+        };
+        /** RequestHistory */
+        RequestHistory: {
+            /** Items */
+            items: components["schemas"]["HistoryEntryRead"][];
         };
         /** RequestList */
         RequestList: {
@@ -839,6 +966,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewQueue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_for_more_details_api_v1_reviews__approval_id__more_details_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoreDetailsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewQueue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_request_history_api_v1_requests__request_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_company_log_api_v1_audit_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                action?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLog"];
                 };
             };
             /** @description Validation Error */

@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_valid
 
 from app.models.enums import RequestStatus
 from app.schemas.requests import RuleRead, _utc
-from app.services.review.service import QueueItem, approve_refusal
+from app.services.review.service import MAX_REVIEWER_QUESTION_CHARS, QueueItem, approve_refusal
 
 MAX_COMMENT_CHARS = 1000
 
@@ -26,6 +26,24 @@ class ReviewDecisionIn(BaseModel):
         if self.decision == "REJECTED" and not comment:
             raise ValueError("Write why the request is rejected.")
         self.comment = comment or None
+        return self
+
+
+class MoreDetailsIn(BaseModel):
+    """A reviewer's question to the requester (D-068). Plain text, shown as text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question: str
+
+    @model_validator(mode="after")
+    def _check(self) -> "MoreDetailsIn":
+        if not self.question.strip():
+            raise ValueError("Write what you need to know.")
+        if len(self.question) > MAX_REVIEWER_QUESTION_CHARS:
+            raise ValueError(
+                f"The question is too long (maximum {MAX_REVIEWER_QUESTION_CHARS} characters)."
+            )
         return self
 
 

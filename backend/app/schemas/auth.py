@@ -27,3 +27,5 @@ class CurrentUserRead(BaseModel):
     role: str
     # True when the user's role reviews requests in their company (D-067). UX only.
     can_review: bool = False
+    # True for the company's auditors: procurement officer and most senior approver (D-069).
+    can_audit: bool = False
