@@ -12,7 +12,7 @@ Three people work in this repo, each with their own Claude, all pushing to `main
 
 Do these in order **before writing any code**:
 
-1. **Sync:** `git pull --rebase origin main`, then `git log --oneline -15` and `git status`. On `feat/extraction-slice` use `git pull origin feat/extraction-slice` instead; never rebase that pushed branch onto `main` (it is merged only when the team agrees, D-046).
+1. **Sync:** `git pull --rebase origin main`, then `git log --oneline -15` and `git status`. `feat/extraction-slice` (Module 1) was merged into `main` on 2026-12-03 (D-046); start new work from `main`, and never rebase an already pushed branch.
 2. **Read:** `docs/PROJECT_STATUS.md` (what exists, what is in progress), then the guides relevant to your task:
    - Always: `docs/ENGINEERING_HANDBOOK.md`, `docs/DECISIONS.md`
    - Backend work: `docs/BACKEND_GUIDE.md`
@@ -74,7 +74,7 @@ To run the app, `.env` needs (see `.env.example`): `DEMO_USER_EMAIL=demo.employe
 5. All checks in section 4 pass (backend `pytest`; frontend typecheck, lint, format:check, test, build).
 6. Definition of Done in `docs/ENGINEERING_HANDBOOK.md` §4 is satisfied.
 7. Update `docs/PROJECT_STATUS.md` (task row + change-log line). Add to `docs/DECISIONS.md` if you made or changed a decision.
-8. Commit with a Conventional Commit message, `git pull --rebase origin main`, push to `main`. Exception: extraction and evaluation work lives on `feat/extraction-slice` until the team merges it (D-046). Current roadmap and next milestone: `docs/PROJECT_STATUS.md` §1 (D-057).
+8. Commit with a Conventional Commit message, `git pull --rebase origin main`, push to `main`. (Module 1 lived on `feat/extraction-slice` until its merge on 2026-12-03, D-046.) Current roadmap and next milestone: `docs/PROJECT_STATUS.md` §1 (D-057).
 9. Finish with a short honest summary: what changed, files touched, checks actually run and their results, anything not done, and the single recommended next step.
 
 ## 6. Labels used in all docs

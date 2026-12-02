@@ -1,8 +1,15 @@
 # FYP-I Demo Script (7 December 2026)
 
 A step-by-step story for the demo: who signs in, what to type, what the audience should see,
-and what to say. Every expected result below was produced by the real app on 2026-12-03
-(rehearsal in fake mode, a database with earlier test requests). Labels: `CLAUDE.md` §6.
+and what to say. Every expected result below was produced by the real app on 2026-12-03:
+first in fake mode, then **in live mode with the real Groq model** (all ten scenes passed),
+on a database that still held earlier test requests. Labels: `CLAUDE.md` §6.
+
+> **Pace: one request about every 30 seconds.** Groq's free tier allows roughly three of our
+> requests per minute. Faster than that, the model refuses ("rate limit") and the app fails
+> closed: the request goes to **Being verified** and a person checks it; nothing is approved.
+> At a normal talking pace this never happens. If it does, wait a minute, and use it as a
+> live example of failing closed.
 
 ## 1. The day before
 
@@ -25,8 +32,8 @@ and what to say. Every expected result below was produced by the real app on 202
 3. **Free memory.** Close heavy apps; the database, backend and frontend all need RAM.
 4. **Two browsers.** Chrome for the employee, Edge (or an Incognito window) for reviewers,
    so you can switch roles without signing out each time.
-5. **Rehearse once** in live mode. Spend a few requests only; Groq's free tier has a daily
-   limit.
+5. **Rehearse once** in live mode (done on 2026-12-03, all scenes passed). Spend a few
+   requests only; Groq's free tier has a daily limit as well as the per-minute one.
 
 ## 2. Starting the app on the day
 
@@ -104,15 +111,19 @@ the LLM-only failures we fixed).
 Type (EV-009):
 > Need 5 laptops for the new hires by Friday
 
-**Expect:** **Needs more details** with the question *"What is the estimated total cost of
-the whole request?"*; the dashboard shows a banner *"One of your requests needs your
-answer."* Answer, for example *"Around Rs 600,000 in total"*: the request is read again
-and should go to review (Manager or Senior Manager by amount). **Not yet confirmed live:**
-check this in the live rehearsal (§1.5) before relying on it. In fake mode the answer cannot be read and the request goes to **Being
-verified** (D-064 known limit); use live mode for this scene.
+**Expect:** **Needs more details** with two fixed questions: *"What is the estimated total
+cost of the whole request?"* and *"Which currency is the amount in (for example PKR)?"*; the
+dashboard shows a banner *"One of your requests needs your answer."* Answer *"Around Rs
+600,000 in total, for the new data team."* (the "Rs" answers the currency): the request is
+read again and goes to **Waiting for review** by the **Senior Manager** (above 500,000), with
+the reason *"Because of its amount, it needs management approval."* Confirmed live on
+2026-12-03. In fake mode the answer cannot be read and the request goes to **Being verified**
+(D-064 known limit); use live mode for this scene.
 
 ### Scene 7: a reviewer asks for more details (manager)
-On any manager item, click **Ask for more details**, write a question, **Send question**.
+Use EV-043 (*"Need 1 generator repair job today, Rs 180,000 quoted. Generator failed and the
+factory floor has stopped, this is an emergency."*): it waits for the manager and the senior
+manager. On the manager's item, click **Ask for more details**, write a question, **Send question**.
 **Expect:** the item leaves the queue; the employee sees the question *"(asked by Demo
 Manager)"* and can answer. At most 2 rounds in total, then only approve or reject.
 
@@ -132,6 +143,14 @@ Sign in as the **senior manager** → **Audit log**. Filter *Signed in*, then *R
 - **Change password** signs out every other device.
 - Close the browser → signed out. Idle for 30 minutes → signed out.
 - Passwords are stored as Argon2id hashes; the session cookie is HttpOnly and SameSite=Strict.
+
+### Bonus: the examiner types their own request (live mode only)
+Any wording works in live mode. Rehearsed on 2026-12-03: *"We need 4 ergonomic office chairs
+for the HR team, about Rs 48,000 total from Metro Furniture, because their current chairs are
+broken."* On a clean database this is approved (under 50,000, approved supplier). On the
+rehearsal database it went to review with *"It must be checked together with your other
+recent purchases"*: POL-004 added up the demo employee's many earlier Metro Furniture test
+requests. A good moment to explain split-purchase detection, and the reason for §1.2.
 
 ## 5. Results to quote (development data only)
 
@@ -153,4 +172,4 @@ run once near the end, D-057):
 | Every request says **Being verified** | Live mode with a bad or missing key, or fake mode with a text it does not know. Check `.env`, restart the backend |
 | Sign-in says the password is wrong for every user | Someone changed it; run `python -m app.services.intake.seed_demo` (sets every demo user back to `DEMO_USER_PASSWORD` and unpauses sign-in) |
 | An extra "checked together with your other recent purchases" reason | POL-004 sees earlier test requests; use a clean database (§1.2) |
-| Groq says rate limited | Daily free limit reached; switch to fake mode and use the dev case texts above |
+| Several requests in a row say **Being verified** | Groq's per-minute limit: wait a minute and go slower (one request about every 30 s). If it lasts, the daily limit is reached: switch to fake mode and use the dev case texts above |

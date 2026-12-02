@@ -2,7 +2,7 @@
 
 Living progress record. Update it when a task changes state. Do not mark a task Done unless its acceptance criteria and tests are satisfied and the checks were actually run. **The application does not work end to end yet:** its main parts work and are tested on their own, but no application workflow joins them (section 3).
 
-**Last audit:** 2026-11-24 (D-057), updated the same day when the first vertical slice was finished (tasks 1 to 4). Branch `feat/extraction-slice`, ahead of `main` (`14f9bd5`) and **not merged**. Checks in section 5 were run in a cloud sandbox on that date; the real-model runs in section 4 were run on Maira's laptop.
+**Last audit:** 2026-11-24 (D-057), updated the same day when the first vertical slice was finished (tasks 1 to 4). Branch `feat/extraction-slice` was **merged into `main` on 2026-12-03** (team agreed, D-046); new work starts from `main`. Checks in section 5 were run in a cloud sandbox on that date; the real-model runs in section 4 were run on Maira's laptop.
 
 ## 1. Agreed roadmap from here (D-057)
 
@@ -76,12 +76,12 @@ Each part below works and is tested **on its own**. No application workflow conn
 
 - **40-case challenge experiment:** System B run 1 finished on Maira's laptop on 2026-11-24, but from CH-032 Groq's free daily token limit (200,000 tokens) was reached: CH-032, 034, 036, 038 and 040 never got a model answer and ended in fail-closed `HUMAN_REVIEW` (confirmed: `LLMRateLimited` errors, 34 rate-limit waits). Its scores (84.6% decision accuracy) are therefore **not a clean estimate** and are not reported as results. Plan: run System A alone on a day with fresh allowance, then a fresh full System B run; the run folder stays on Maira's laptop as a record.
 - **50 held-out test labels:** still draft. They must be verified before the final run near the end.
-- **Merging `feat/extraction-slice` into `main`:** not done (15 commits). D-046 says finished tasks are merged; the merge needs the team's agreement.
+- **Merging `feat/extraction-slice` into `main`:** done on 2026-12-03 with the team's agreement (Module 1 complete; the branch was 37 commits ahead, `main` had nothing new, no conflicts).
 - **D-037 / D-038 (schema) approval:** schema is on `main`, approval still PROPOSED.
 
 ### 3.4 Not started
 
-- **Live rehearsal (before 7 December):** a new Groq key works (2026-12-03). Still to do in live mode: demo scene 6 (answering a clarification) and one full run of `docs/DEMO_SCRIPT.md` on a clean database.
+- **Live rehearsal done (2026-12-03):** all ten demo scenes passed with the real Groq model, including scene 6 (answer → Senior Manager review). Groq's free tier allows about three requests per minute; faster requests fail closed (`LLMRateLimited` → Being verified). Still to do: a clean database the day before the demo.
 
 - Audit event recording by the application.
 - Request states and transitions.
@@ -158,6 +158,8 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-12-03 | Haya (with Claude) | Merged `feat/extraction-slice` into `main` (Module 1: extraction, policy engine, clarification, review, login, role-based display, audit, UI, demo script); team agreed. Backend and frontend checks run before the merge |
+| 2026-12-03 | Haya (with Claude) | Live rehearsal with Groq: all ten scenes of `docs/DEMO_SCRIPT.md` pass at a 25-second pace; the first fast run hit the per-minute limit and failed closed as designed. Demo script updated with the live results and pacing. Documentation only |
 | 2026-12-03 | Haya (with Claude) | Team approved D-064 to D-069 (clarification loop, review queue and ladder, withdraw, role-based display, reviewer questions, audit history): now DECIDED. Documentation only |
 | 2026-12-03 | Haya (with Claude) | Demo readiness: `docs/DEMO_SCRIPT.md` (10 scenes, every expected result taken from a rehearsal on the running app); browser-session cookie (D-011 (10)); pages load on demand (main bundle 570 → 492 kB, no size warning); rehearsal found and fixed confusing requester reasons on blocked and needs-details requests (D-067 (5)). New Groq key works (one tiny call); the old `.env` key had been replaced by a template placeholder on 2026-11-28 (VS Code undo), which is why Groq rejected it. Backend 832 pass, frontend 78 pass; all checks clean |
 | 2026-12-02 | Haya (with Claude) | Professional UI: sidebar and mobile menu, dashboard with own-request counts, status badges, paged requests table, confirm dialogs, toasts. Backend 828 pass (3 new), frontend 78 pass (9 new); mypy, typecheck, lint, format, build clean |
