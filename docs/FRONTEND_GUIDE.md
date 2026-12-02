@@ -82,6 +82,8 @@ A feature may import from `@/components`, `@/lib`, and other features' `index.ts
 
 **Loading/empty/error states** — every data-driven view renders all three explicitly.
 
+**Layout and shared pieces (added 2026-12-02):** the signed-in layout is `features/shell/AppShell` (sidebar on wide screens, top bar with a menu on phones; reviewer and auditor links from `/me`). `/` is `features/dashboard`. A request's status is always shown with `StatusBadge` from `@/features/requests` (text plus icon, colours from `styles/tokens.css`), never with the engine outcome for requesters (D-067). Ask before irreversible actions with `components/domain/ConfirmDialog`; confirm success with `toast` from `sonner` (the `Toaster` is in `App.tsx`). Lists that can grow are paged on the server (`limit`/`offset`).
+
 ## 5. Testing
 
 - Vitest + React Testing Library + `@testing-library/user-event`; co-located `Component.test.tsx`; query by role/text, not by class names.

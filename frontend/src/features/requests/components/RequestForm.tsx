@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -19,7 +20,10 @@ export function RequestForm({ onSubmitted }: RequestFormProps) {
 
   const onSubmit = form.handleSubmit((values) => {
     submit.mutate(values.message, {
-      onSuccess: (created) => onSubmitted(created.id),
+      onSuccess: (created) => {
+        toast.success('Request submitted and checked.')
+        onSubmitted(created.id)
+      },
       onError: (error) => {
         const serverField = error.fieldErrors?.message
         if (serverField) form.setError('message', { message: serverField })

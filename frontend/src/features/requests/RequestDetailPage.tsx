@@ -14,7 +14,7 @@ export function RequestDetailPage() {
   const request = useRequest(id)
   return (
     <div className="flex flex-col gap-5">
-      <Link to="/" className="text-sm underline">
+      <Link to="/requests" className="text-sm underline">
         Back to my requests
       </Link>
       <h1 className="text-2xl font-semibold">Request details</h1>

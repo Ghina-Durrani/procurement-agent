@@ -78,6 +78,18 @@ def list_own_requests(
     return list(items), total
 
 
+def count_own_requests_by_status(db: Session, user: User) -> dict[str, int]:
+    """How many of the user's own requests are in each status (for the dashboard)."""
+    rows = db.execute(
+        select(ProcurementRequest.status, func.count())
+        .where(
+            ProcurementRequest.organization_id == user.organization_id,
+            ProcurementRequest.requester_id == user.id,
+        )
+        .group_by(ProcurementRequest.status)
+    ).all()
+    return {status.value: count for status, count in rows}
+
 
 def latest_extraction(db: Session, request: ProcurementRequest) -> Extraction | None:
     return db.scalars(

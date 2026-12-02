@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/domain/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -20,6 +21,7 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
   const ask = useAskForMoreDetails(item.approval_id)
   const [mode, setMode] = useState<'idle' | 'rejecting' | 'asking'>('idle')
   const [text, setText] = useState('')
+  const [confirmingApprove, setConfirmingApprove] = useState(false)
   const textId = `review-text-${item.approval_id}`
   const busy = decide.isPending || ask.isPending
   const error = decide.error ?? ask.error
@@ -100,12 +102,7 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
           <>
             <Button
               disabled={busy || Boolean(item.approve_blocked_reason)}
-              onClick={() =>
-                decide.mutate(
-                  { decision: 'APPROVED' },
-                  { onSuccess: () => toast.success('Approved.') },
-                )
-              }
+              onClick={() => setConfirmingApprove(true)}
             >
               Approve
             </Button>
@@ -152,6 +149,23 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
           </Button>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmingApprove}
+        onOpenChange={setConfirmingApprove}
+        title="Approve this request?"
+        description={`From ${item.requester_name}${amount ? `, ${amount}` : ''}. Your approval is recorded with your name and cannot be undone.`}
+        confirmLabel="Yes, approve"
+        pending={decide.isPending}
+        onConfirm={() =>
+          decide.mutate(
+            { decision: 'APPROVED' },
+            {
+              onSuccess: () => toast.success('Approved.'),
+              onSettled: () => setConfirmingApprove(false),
+            },
+          )
+        }
+      />
     </article>
   )
 }

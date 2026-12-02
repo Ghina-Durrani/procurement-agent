@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -9,20 +9,24 @@ import { server } from '@/test/server'
 describe('My requests page', () => {
   it('shows loading, then the list with the status in plain words', async () => {
     server.use(http.get(API, () => HttpResponse.json({ items: [aRequest()], total: 1 })))
-    renderAt('/')
+    renderAt('/requests')
     expect(screen.getByLabelText('Loading requests')).toBeInTheDocument()
-    expect(await screen.findByText('Needs more details')).toBeInTheDocument()
+    // Wide screens get a table (phones get cards; CSS shows one, the test sees both).
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Needs more details')).toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument()
     // Engine outcomes are reviewer words (D-067); the list says the status only.
     expect(screen.queryByText('Human review')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'View details' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: 'View details' })).toHaveAttribute(
       'href',
       `/requests/${aRequest().id}`,
     )
+    expect(screen.getByText('1 request, newest first')).toBeInTheDocument()
   })
 
   it('shows an empty state', async () => {
     server.use(http.get(API, () => HttpResponse.json({ items: [], total: 0 })))
-    renderAt('/')
+    renderAt('/requests')
     expect(await screen.findByText('You have not submitted any requests yet.')).toBeInTheDocument()
   })
 
@@ -35,7 +39,7 @@ describe('My requests page', () => {
         ),
       ),
     )
-    renderAt('/')
+    renderAt('/requests')
     expect(await screen.findByRole('alert')).toHaveTextContent('Login is not available yet.')
   })
 })

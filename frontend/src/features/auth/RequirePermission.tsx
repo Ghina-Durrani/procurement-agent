@@ -15,7 +15,7 @@ function RequirePermission({ allowed, title, message }: GuardProps) {
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p>{message}</p>
-        <Link to="/" className="text-sm underline">
+        <Link to="/requests" className="text-sm underline">
           Go to my requests
         </Link>
       </div>

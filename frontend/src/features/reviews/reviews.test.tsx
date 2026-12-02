@@ -52,6 +52,11 @@ describe('Review queue', () => {
     expect(within(card).getByText('80000.00 PKR')).toBeInTheDocument()
     expect(within(card).getByText('POL-002')).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: 'Approve' }))
+    // A dialog asks first; nothing is sent until the reviewer confirms.
+    const dialog = await screen.findByRole('dialog', { name: 'Approve this request?' })
+    expect(dialog).toHaveTextContent('From Demo Employee, 80000.00 PKR.')
+    expect(sent).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, approve' }))
 
     expect(await screen.findByText('Nothing is waiting for your review.')).toBeInTheDocument()
     expect(sent).toEqual({ decision: 'APPROVED' })
@@ -151,9 +156,26 @@ describe('Review queue', () => {
     )
     renderAt('/reviews')
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes, approve' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You cannot approve or reject your own request.',
     )
+  })
+
+  it('cancelling the approval sends nothing', async () => {
+    let calls = 0
+    server.use(
+      http.get(REVIEWS, () => HttpResponse.json({ items: [anItem()] })),
+      http.post(`${REVIEWS}/a1/decision`, () => {
+        calls += 1
+        return HttpResponse.json({ items: [] })
+      }),
+    )
+    renderAt('/reviews')
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls).toBe(0)
   })
 
   it('shows request text as text, never as HTML', async () => {

@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -78,7 +79,10 @@ function AnswerForm({ requestId, isLastRound }: { requestId: string; isLastRound
 
   const onSubmit = form.handleSubmit((values) => {
     answer.mutate(values.answer, {
-      onSuccess: () => form.reset(),
+      onSuccess: () => {
+        form.reset()
+        toast.success('Answer sent. The request was checked again.')
+      },
       onError: (error) => {
         const serverField = error.fieldErrors?.answer
         if (serverField) form.setError('answer', { message: serverField })

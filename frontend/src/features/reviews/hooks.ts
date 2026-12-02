@@ -11,8 +11,13 @@ import {
 
 export const reviewKeys = { queue: ['reviews'] as const }
 
-export function useReviewQueue() {
-  return useQuery<ReviewQueue, ApiError>({ queryKey: reviewKeys.queue, queryFn: getReviewQueue })
+/** `enabled: false` for users who review nothing, so no call is made for them. */
+export function useReviewQueue(enabled = true) {
+  return useQuery<ReviewQueue, ApiError>({
+    queryKey: reviewKeys.queue,
+    queryFn: getReviewQueue,
+    enabled,
+  })
 }
 
 export function useDecideReview(approvalId: string) {

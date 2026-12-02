@@ -13,6 +13,7 @@ from app.schemas.requests import (
     RequestCreate,
     RequestDetail,
     RequestList,
+    RequestStats,
     RequestSummary,
 )
 from app.services.intake.clarification import answer_clarification, rounds_of
@@ -20,6 +21,7 @@ from app.services.intake.visibility import is_reviewer
 from app.services.intake.withdraw import withdraw_request
 from app.services.review.service import UNDER_REVIEW, approvals_of
 from app.services.intake.service import (
+    count_own_requests_by_status,
     get_own_request,
     latest_evaluations,
     latest_extraction,
@@ -74,6 +76,13 @@ def list_requests(
         items=[RequestSummary.from_rows(item, evaluations.get(item.id)) for item in items],
         total=total,
     )
+
+
+@router.get("/stats", response_model=RequestStats)
+def request_stats(db: DbSession, user: CurrentUser) -> RequestStats:
+    """The user's own requests counted by status, for the dashboard."""
+    counts = count_own_requests_by_status(db, user)
+    return RequestStats(by_status=counts, total=sum(counts.values()))  # type: ignore[arg-type]
 
 
 @router.get("/{request_id}", response_model=RequestDetail)

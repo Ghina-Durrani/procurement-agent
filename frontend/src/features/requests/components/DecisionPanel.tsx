@@ -1,5 +1,6 @@
 import { PolicyOutcomeBadge } from '@/components/domain/PolicyOutcomeBadge'
 import type { RequestDetail } from '../api'
+import { StatusBadge } from './StatusBadge'
 import {
   PRIORITY_TEXT,
   STATUS_TEXT,
@@ -25,7 +26,7 @@ export function DecisionPanel({ request }: DecisionPanelProps) {
         Status
       </h2>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-medium">{status.label}</span>
+        <StatusBadge status={request.status} />
         {decision && <PolicyOutcomeBadge outcome={decision.outcome} />}
       </div>
       <p>{status.next}</p>

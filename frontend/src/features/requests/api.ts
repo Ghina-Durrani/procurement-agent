@@ -15,8 +15,19 @@ export function submitRequest(message: string): Promise<RequestDetail> {
   return apiRequest<RequestDetail>(PATH, { method: 'POST', body: JSON.stringify({ message }) })
 }
 
-export function listRequests(): Promise<RequestList> {
-  return apiRequest<RequestList>(`${PATH}?limit=50`)
+export type RequestStats = components['schemas']['RequestStats']
+
+export const PAGE_SIZE = 20
+
+/** One page of the user's own requests, newest first. */
+export function listRequests(page = 0): Promise<RequestList> {
+  const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) })
+  return apiRequest<RequestList>(`${PATH}?${params.toString()}`)
+}
+
+/** The user's own requests counted by status (dashboard). */
+export function getRequestStats(): Promise<RequestStats> {
+  return apiRequest<RequestStats>(`${PATH}/stats`)
 }
 
 export function getRequest(id: string): Promise<RequestDetail> {

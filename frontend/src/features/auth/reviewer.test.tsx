@@ -86,6 +86,9 @@ describe('Review pages', () => {
       await screen.findByText('This page is for people who review requests.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Queue items')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to my requests' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Go to my requests' })).toHaveAttribute(
+      'href',
+      '/requests',
+    )
   })
 })

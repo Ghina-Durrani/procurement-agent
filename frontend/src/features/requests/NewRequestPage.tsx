@@ -5,7 +5,7 @@ export function NewRequestPage() {
   const navigate = useNavigate()
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/" className="text-sm underline">
+      <Link to="/requests" className="text-sm underline">
         Back to my requests
       </Link>
       <h1 className="text-2xl font-semibold">New request</h1>

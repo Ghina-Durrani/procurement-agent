@@ -250,3 +250,10 @@ def _fields(extraction: Extraction | None) -> list[FieldRead]:
 class RequestList(BaseModel):
     items: list[RequestSummary]
     total: int
+
+
+class RequestStats(BaseModel):
+    """Counts of the user's own requests by status; statuses with none are left out."""
+
+    by_status: dict[RequestStatus, int]
+    total: int

@@ -1,5 +1,5 @@
 export { ChangePasswordPage } from './ChangePasswordPage'
-export { forgetUser, meKey, useMe } from './hooks'
+export { forgetUser, meKey, useMe, useSignOut } from './hooks'
 export { LoginPage } from './LoginPage'
 export { createAppQueryClient } from './query-client'
 export { RequireAuth } from './RequireAuth'
