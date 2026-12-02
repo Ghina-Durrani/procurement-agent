@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models import User
+from app.models.enums import RequestStatus
 from app.services.intake.seed_demo import seed
 from app.services.intake.visibility import _FALLBACK, _PLAIN, plain_reasons
 from tests.api.conftest import ScriptedAI
@@ -158,3 +159,49 @@ def test_plain_reasons_keep_order_drop_repeats_and_never_copy_the_engine_text() 
         "It must be checked together with your other recent purchases.",
         _FALLBACK,
     ]
+
+
+# --- only the reasons for where the request stands (demo rehearsal, 2026-12-03) ---------------
+
+
+def test_a_blocked_request_lists_only_what_blocked_it() -> None:
+    rules = [
+        {"rule_id": "POL-002", "outcome": "HUMAN_REVIEW", "reason": "Amount needs Manager approval."},
+        {"rule_id": "POL-006", "outcome": "BLOCK", "reason": "Category 'WEAPONS' is prohibited."},
+    ]
+    assert plain_reasons(rules, RequestStatus.BLOCKED) == [
+        "This kind of item cannot be bought through company purchasing."
+    ]
+    # Reviewers and other statuses still get every reason.
+    assert len(plain_reasons(rules)) == 2
+
+
+def test_waiting_for_an_answer_lists_only_the_missing_details() -> None:
+    rules = [
+        {"rule_id": "POL-001", "outcome": "HUMAN_REVIEW", "reason": "missing: estimated_total"},
+        {"rule_id": "POL-007", "outcome": "HUMAN_REVIEW", "reason": "budget unknown"},
+        {"rule_id": "POL-900", "outcome": "HUMAN_REVIEW", "reason": "data missing"},
+    ]
+    assert plain_reasons(rules, RequestStatus.NEEDS_CLARIFICATION) == [
+        "Some required details are missing or unclear."
+    ]
+
+
+def test_a_status_without_its_rule_falls_back_to_every_reason() -> None:
+    # Never an empty explanation: if the expected rule is absent, show all of them.
+    rules = [{"rule_id": "POL-900", "outcome": "HUMAN_REVIEW", "reason": "x"}]
+    assert plain_reasons(rules, RequestStatus.BLOCKED) == [_PLAIN[("POL-900", None)]]
+    assert plain_reasons(rules, RequestStatus.NEEDS_CLARIFICATION) == [_PLAIN[("POL-900", None)]]
+
+
+def test_blocked_prohibited_item_through_the_api(
+    client: TestClient, ai: ScriptedAI, employee: User
+) -> None:
+    text = "Please buy 1 pistol for the gate guard, Rs 250,000, the old one was stolen."
+    values = {"item_description": "pistol", "quantity": 1, "estimated_total": "250000", "currency": "PKR", "item_category": "WEAPONS", "business_justification": "for the gate guard"}
+    evidence = {"item_description": "pistol", "quantity": "1 pistol", "estimated_total": "Rs 250,000", "currency": "Rs", "item_category": "pistol", "business_justification": "for the gate guard"}
+    from app.services.extraction import scripted_reply
+
+    body = submit(client, ai, (text, scripted_reply(values, evidence)))
+    assert body["status"] == "BLOCKED"
+    assert body["reasons"] == ["This kind of item cannot be bought through company purchasing."]

@@ -223,7 +223,11 @@ class RequestDetail(RequestSummary):
             missing_fields=list(request.missing_fields or []),
             fields=_fields(extraction),
             full_details=full_details,
-            reasons=plain_reasons(evaluation.triggered_rules) if evaluation is not None else [],
+            reasons=(
+                plain_reasons(evaluation.triggered_rules, request.status)
+                if evaluation is not None
+                else []
+            ),
             read_by=extraction.model_name if full_details and extraction is not None else None,
             decision=DecisionRead.from_row(evaluation) if full_details and evaluation is not None else None,
             clarifications=[ClarificationRead.from_row(row) for row in clarifications or []],

@@ -73,7 +73,8 @@ def test_correct_password_signs_in_with_a_protected_cookie(
     assert "HttpOnly" in set_cookie
     assert "SameSite=strict" in set_cookie
     assert "Path=/" in set_cookie
-    assert f"Max-Age={8 * 3600}" in set_cookie
+    # A browser-session cookie: no lifetime, so closing the browser signs out.
+    assert "Max-Age" not in set_cookie and "expires" not in set_cookie.lower()
     assert "Secure" not in set_cookie  # plain HTTP in development only
 
     assert client.get(ME).json()["email"] == user.email

@@ -39,7 +39,9 @@ def _set_session_cookie(response: Response, token: str, settings: Settings) -> N
     response.set_cookie(
         session_cookie_name(settings),
         token,
-        max_age=settings.session_max_hours * 3600,
+        # No max_age or expires: a browser-session cookie, gone when the browser closes, as
+        # in banking and office systems (D-011 (10)). The server still ends the session after
+        # SESSION_IDLE_MINUTES idle or SESSION_MAX_HOURS, whatever the browser does.
         path="/",
         # JavaScript cannot read it (XSS cannot steal it); sent only over HTTPS outside
         # development; never sent with requests started by other sites (CSRF).
