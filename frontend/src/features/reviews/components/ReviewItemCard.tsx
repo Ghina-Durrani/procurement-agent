@@ -1,0 +1,171 @@
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/domain/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { fieldName, formatDate, groupRules } from '@/features/requests'
+import type { ReviewItem } from '../api'
+import { useAskForMoreDetails, useDecideReview } from '../hooks'
+
+const MAX_COMMENT_CHARS = 1000
+/** Mirrors the backend MAX_REVIEWER_QUESTION_CHARS; the server stays the authority. */
+const MAX_QUESTION_CHARS = 500
+
+/**
+ * One request waiting for this reviewer. All request text is untrusted and shown as plain
+ * text. The buttons are a convenience: the server checks role, POL-009 and state again.
+ */
+export function ReviewItemCard({ item }: { item: ReviewItem }) {
+  const decide = useDecideReview(item.approval_id)
+  const ask = useAskForMoreDetails(item.approval_id)
+  const [mode, setMode] = useState<'idle' | 'rejecting' | 'asking'>('idle')
+  const [text, setText] = useState('')
+  const [confirmingApprove, setConfirmingApprove] = useState(false)
+  const textId = `review-text-${item.approval_id}`
+  const busy = decide.isPending || ask.isPending
+  const error = decide.error ?? ask.error
+  const open = (next: 'idle' | 'rejecting' | 'asking') => {
+    setMode(next)
+    setText('')
+    decide.reset()
+    ask.reset()
+  }
+  const amount =
+    item.estimated_total !== null ? `${item.estimated_total} ${item.currency ?? ''}`.trim() : null
+
+  return (
+    <article
+      aria-label={`Review for ${item.requester_name}`}
+      className="flex flex-col gap-3 rounded-lg border p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span>
+          From <span className="font-medium">{item.requester_name}</span> ·{' '}
+          {formatDate(item.submitted_at)}
+        </span>
+        <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs">
+          Needs: {item.required_role}
+        </span>
+      </div>
+      <p className="break-words whitespace-pre-wrap">{item.message}</p>
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">{fieldName('item_description')}</dt>
+        <dd>{item.item_description ?? 'Not given'}</dd>
+        <dt className="text-muted-foreground">{fieldName('quantity')}</dt>
+        <dd>{item.quantity ?? 'Not given'}</dd>
+        <dt className="text-muted-foreground">{fieldName('estimated_total')}</dt>
+        <dd>{amount ?? 'Not given'}</dd>
+        <dt className="text-muted-foreground">{fieldName('supplier_name')}</dt>
+        <dd>{item.supplier_name ?? 'Not given'}</dd>
+      </dl>
+      {item.triggered_rules.length > 0 && (
+        <ul className="list-disc pl-6 text-sm">
+          {groupRules(item.triggered_rules).map((group) => (
+            <li key={group.ruleId}>
+              <span className="font-mono">{group.ruleId}</span>: {group.reasons.join(' ')}
+            </li>
+          ))}
+        </ul>
+      )}
+      {item.approve_blocked_reason && (
+        <p className="text-sm text-muted-foreground">{item.approve_blocked_reason}</p>
+      )}
+
+      {mode !== 'idle' && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={textId}>
+            {mode === 'rejecting' ? 'Why is it rejected?' : 'What do you need to know?'}
+          </Label>
+          <Textarea
+            id={textId}
+            rows={2}
+            maxLength={mode === 'rejecting' ? MAX_COMMENT_CHARS : MAX_QUESTION_CHARS}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          {mode === 'asking' && (
+            <p className="text-sm text-muted-foreground">
+              The request goes back to the requester. Their answer is checked again, and the request
+              comes back for review.
+            </p>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error.fieldErrors ? Object.values(error.fieldErrors).join(' ') : error.message}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {mode === 'idle' && (
+          <>
+            <Button
+              disabled={busy || Boolean(item.approve_blocked_reason)}
+              onClick={() => setConfirmingApprove(true)}
+            >
+              Approve
+            </Button>
+            <Button variant="outline" onClick={() => open('rejecting')}>
+              Reject
+            </Button>
+            <Button variant="outline" onClick={() => open('asking')}>
+              Ask for more details
+            </Button>
+          </>
+        )}
+        {mode === 'rejecting' && (
+          <Button
+            variant="destructive"
+            disabled={busy || !text.trim()}
+            onClick={() =>
+              decide.mutate(
+                { decision: 'REJECTED', comment: text },
+                { onSuccess: () => toast.success('Rejected. The requester can see your reason.') },
+              )
+            }
+          >
+            Confirm reject
+          </Button>
+        )}
+        {mode === 'asking' && (
+          <Button
+            disabled={busy || !text.trim()}
+            onClick={() =>
+              ask.mutate(
+                { question: text },
+                {
+                  onSuccess: () => toast.success('Sent back to the requester with your question.'),
+                },
+              )
+            }
+          >
+            Send question
+          </Button>
+        )}
+        {mode !== 'idle' && (
+          <Button variant="outline" onClick={() => open('idle')}>
+            Cancel
+          </Button>
+        )}
+      </div>
+      <ConfirmDialog
+        open={confirmingApprove}
+        onOpenChange={setConfirmingApprove}
+        title="Approve this request?"
+        description={`From ${item.requester_name}${amount ? `, ${amount}` : ''}. Your approval is recorded with your name and cannot be undone.`}
+        confirmLabel="Yes, approve"
+        pending={decide.isPending}
+        onConfirm={() =>
+          decide.mutate(
+            { decision: 'APPROVED' },
+            {
+              onSuccess: () => toast.success('Approved.'),
+              onSettled: () => setConfirmingApprove(false),
+            },
+          )
+        }
+      />
+    </article>
+  )
+}

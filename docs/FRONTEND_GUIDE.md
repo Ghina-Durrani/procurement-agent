@@ -9,8 +9,8 @@ React + TypeScript + Vite. Read `ENGINEERING_HANDBOOK.md` first. Labels: `CLAUDE
 - **shadcn/ui (D-015):** base components are in `src/components/ui/` (badge, button, card, dialog, input, label, select, skeleton, sonner, table, textarea). Add new ones with the shadcn CLI (`components.json` is in `frontend/`), not by hand. Do not edit generated files without a reason. Feature code imports them as `@/components/ui/button`. In your own code, import `cn` from `@/lib/utils`; the generated files import it from the `cn` package (the official shadcn-ui one), which `lib/utils.ts` re-exports.
 - Tooling: ESLint (flat config, with strict custom rules), Prettier, Husky + lint-staged pre-commit hook, Vitest + React Testing Library + jest-dom + MSW (installed, no handlers written yet).
 - Code: `App.tsx` (placeholder), `components/domain/PolicyOutcomeBadge.tsx` (+ test), `lib/api-client.ts`, `lib/utils.ts` (`cn`), `styles/tokens.css`, `test/setup.ts`.
-- **Not present yet:** any feature folder, router setup, React Query provider, forms, MSW handlers, `src/types/api.generated.ts` (created by `npm run gen:api`).
-- Libraries being installed does not mean they are wired up. The patterns below for them are PROPOSED until a first feature uses them.
+- **Added 2026-11-24 (first vertical slice):** `features/requests/` (my requests, new request, request details; `api.ts`, `hooks.ts`, `schemas.ts`, `labels.ts`, `components/`, `index.ts`); `App.tsx` with one `QueryClientProvider` and the `react-router` route table; `src/types/api.generated.ts` (generated, committed); `api-client.ts` reads the backend error envelope (`toApiError`); MSW set up in `test/setup.ts` with `onUnhandledFrame: 'error'` (MSW 3 name), so a test fails if any request is not mocked; `test/render.tsx` (`renderAt`) and `test/requests-data.ts`.
+- The server-state, forms and routing patterns below are now IN REPO through the `requests` feature; copy it for the next feature.
 
 ## 2. Rules enforced by tooling (IN REPO) — do not work around them
 
@@ -78,9 +78,11 @@ A feature may import from `@/components`, `@/lib`, and other features' `index.ts
 
 **Routing (PROPOSED)** — `react-router`; route table in one place; one page component per route; protected routes check auth state, but real authorization is server-side.
 
-**Errors** — `apiRequest` throws `ApiError` (`code`, `message`, `fieldErrors?`) (IN REPO). Screens show `message` to the user; they never show raw server text that could contain internals. Note the open mismatch with the backend envelope (Handbook §3, Q-002).
+**Errors** — `apiRequest` throws `ApiError` (`code`, `message`, `fieldErrors?`) (IN REPO). Screens show `message` to the user; they never show raw server text that could contain internals. Q-002 is closed: the client reads the backend envelope (Handbook §3, Q-002).
 
 **Loading/empty/error states** — every data-driven view renders all three explicitly.
+
+**Layout and shared pieces (added 2026-12-02):** the signed-in layout is `features/shell/AppShell` (sidebar on wide screens, top bar with a menu on phones; reviewer and auditor links from `/me`). `/` is `features/dashboard`. A request's status is always shown with `StatusBadge` from `@/features/requests` (text plus icon, colours from `styles/tokens.css`), never with the engine outcome for requesters (D-067). Ask before irreversible actions with `components/domain/ConfirmDialog`; confirm success with `toast` from `sonner` (the `Toaster` is in `App.tsx`). Lists that can grow are paged on the server (`limit`/`offset`).
 
 ## 5. Testing
 
@@ -91,12 +93,12 @@ A feature may import from `@/components`, `@/lib`, and other features' `index.ts
 
 ## 6. Environment and commands
 
-- `frontend/.env.example`: `VITE_API_BASE_URL=http://127.0.0.1:8000`. Copy to `frontend/.env.local` for overrides; never commit it. Only `VITE_`-prefixed variables reach the browser, so **never put a secret in one**.
+- `frontend/.env.example`: `VITE_API_BASE_URL=` (empty): the app calls `/api` on its own origin and the Vite dev server proxies it to the backend, so the HttpOnly session cookie is first-party (D-011). Sign-in lives in `features/auth` (`LoginPage`, `RequireAuth` route guard, `UserMenu`, `createAppQueryClient`, which sends the user to sign-in when any call answers 401). Tests set `VITE_API_BASE_URL` to `http://127.0.0.1:8000` in `vite.config.ts`. Copy to `frontend/.env.local` for overrides; never commit it. Only `VITE_`-prefixed variables reach the browser, so **never put a secret in one**.
 - All commands run from `frontend/` (see `CLAUDE.md` §4). `npm install` (not `npm ci --ignore-scripts`) is required once so Husky installs the pre-commit hook.
 - Pre-commit runs `eslint --fix` + `prettier --write` on staged files. If it fails, fix the cause; do not bypass with `--no-verify`.
 - `npm audit` currently reports 7 moderate findings (not yet triaged). Do not run `npm audit fix --force`; triage and record the outcome in `PROJECT_STATUS.md`.
 
 ## 7. Known gaps
 
-- Backend CORS must allow the dev origin before the first real API call works from the browser (Q-003).
+- CORS allows the Vite dev origins (D-060); change `CORS_ORIGINS` in `.env` for any other origin.
 - UI primitive library is OPEN (D-015): Tailwind 4 is chosen, and the ignore patterns suggest a vendored-primitives approach in `components/ui`, but no primitives or generator config exist yet. Do not add a large UI framework without a decision.

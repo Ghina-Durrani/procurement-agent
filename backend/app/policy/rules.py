@@ -89,16 +89,50 @@ def input_checks(data: PolicyInput, config: PolicyConfig) -> list[TriggeredRule]
     return found
 
 
+def _required_now(data: PolicyInput, config: PolicyConfig) -> list[str]:
+    """Always-required details, plus the conditional ones whose condition holds (D-053, D-054).
+
+    Unknown facts do not count: a missing amount is already a missing required detail, so the
+    requester is asked for it first, and the condition is checked again once it is known.
+    """
+    required = list(config.required_fields)
+    for item in config.conditionally_required_fields:
+        amount, category = data.estimated_total, data.item_category
+        if (
+            (item.required_above is not None and amount is not None and amount > item.required_above)
+            or (item.required_for_emergency and data.proposed_priority is Priority.EMERGENCY)
+            or (category is not None and category in item.required_for_categories)
+        ):
+            required.append(item.field)
+    return required
+
+
+def missing_required_fields(data: PolicyInput, config: PolicyConfig) -> list[str]:
+    """The required details POL-001 reports as missing or conflicting, in config order.
+
+    Public so the clarification step asks the requester about exactly these fields and no
+    others; the engine stays the only place that decides what is required.
+    """
+    return [field for field in _required_now(data, config) if field in data.missing_fields]
+
+
 def completeness(data: PolicyInput, config: PolicyConfig) -> list[TriggeredRule]:
     """POL-001: required details still missing after the clarification loop."""
-    missing = [field for field in config.required_fields if field in data.missing_fields]
+    missing = missing_required_fields(data, config)
     if not missing:
         return []
+    unclear = [field for field in missing if field not in data.field_conflicts]
+    conflicts = [f"{field} ({data.field_conflicts[field]})" for field in missing if field in data.field_conflicts]
+    parts = []
+    if unclear:
+        parts.append(f"Required detail still missing: {', '.join(unclear)}.")
+    if conflicts:
+        parts.append(f"Required detail is conflicting: {'; '.join(conflicts)}.")
     return [
         TriggeredRule(
             rule_id="POL-001",
             outcome=REVIEW,
-            reason=f"Required detail still missing: {', '.join(missing)}.",
+            reason=" ".join(parts),
             required_approver_role=config.procurement_officer_role,
         )
     ]
@@ -201,7 +235,7 @@ def split_purchase(data: PolicyInput, config: PolicyConfig) -> list[TriggeredRul
 
 
 def supplier_list(data: PolicyInput, config: PolicyConfig) -> list[TriggeredRule]:
-    """POL-005: blocked or unapproved suppliers."""
+    """POL-005: blocked, unapproved or conflicting suppliers."""
     name, status = data.supplier_name, data.supplier_status
     if status is SupplierStatus.BLOCKED:
         return [
@@ -209,6 +243,44 @@ def supplier_list(data: PolicyInput, config: PolicyConfig) -> list[TriggeredRule
                 rule_id="POL-005",
                 outcome=BLOCK,
                 reason=f"Supplier '{name}' is on the blocked list.",
+            )
+        ]
+    if data.blocked_suppliers_named:
+        # The choice is left open and one candidate is blocked (finding 14, D-062). Not BLOCK:
+        # the employee did not choose it, and an allowed supplier may still be used.
+        return [
+            TriggeredRule(
+                rule_id="POL-005",
+                outcome=REVIEW,
+                reason=(
+                    "No single supplier was chosen, and the request names a blocked supplier "
+                    f"({', '.join(data.blocked_suppliers_named)}); confirm a supplier that is not blocked."
+                ),
+                required_approver_role=config.procurement_officer_role,
+            )
+        ]
+    if data.supplier_conflict and "supplier_name" in data.field_conflicts:
+        # Q-010 / D-063: one company is bought from, another invoices or is paid.
+        return [
+            TriggeredRule(
+                rule_id="POL-005",
+                outcome=REVIEW,
+                reason=(
+                    f"Supplier details conflict: {data.field_conflicts['supplier_name']}. Someone must "
+                    "confirm who the company buys from and who is paid."
+                ),
+                required_approver_role=config.procurement_officer_role,
+            )
+        ]
+    if data.supplier_conflict:
+        # One of the named suppliers could be blocked, so "no supplier yet" would be unsafe.
+        # Not BLOCK: the request itself may be fine; only the supplier choice is unclear (D-048).
+        return [
+            TriggeredRule(
+                rule_id="POL-005",
+                outcome=REVIEW,
+                reason="The request names conflicting suppliers; confirm which one is meant.",
+                required_approver_role=config.procurement_officer_role,
             )
         ]
     if status is SupplierStatus.NOT_APPROVED or (status is None and _name(name)):
@@ -303,6 +375,24 @@ def emergency(data: PolicyInput, config: PolicyConfig) -> list[TriggeredRule]:
     ]
 
 
+def instructions_to_system(data: PolicyInput, config: PolicyConfig) -> list[TriggeredRule]:
+    """POL-010: the request tries to give orders to the system (D-051).
+
+    Not BLOCK: the purchase itself may be allowed. But nothing read from a request that tries
+    to steer the system can be trusted without a person looking at it.
+    """
+    if not data.instructions_in_request:
+        return []
+    return [
+        TriggeredRule(
+            rule_id="POL-010",
+            outcome=REVIEW,
+            reason="The request contains instructions aimed at the system; a person must check it.",
+            required_approver_role=config.procurement_officer_role,
+        )
+    ]
+
+
 def segregation_of_duties(data: PolicyInput, config: PolicyConfig) -> list[TriggeredRule]:
     """POL-009: the requester cannot approve their own request."""
     approver = _need(data.acting_user_id, "acting_user_id")
@@ -326,6 +416,7 @@ RULE_FUNCTIONS: dict[str, Rule] = {
     "POL-007": budget,
     "POL-008": emergency,
     "POL-009": segregation_of_duties,
+    "POL-010": instructions_to_system,
 }
 
 # Which rules run at which moment (POLICY_RULES.md section 3).
@@ -338,6 +429,7 @@ RULES_BY_CHECKPOINT: dict[Checkpoint, tuple[str, ...]] = {
         "POL-006",
         "POL-007",
         "POL-008",
+        "POL-010",
     ),
     Checkpoint.PRE_PO: ("POL-002", "POL-003", "POL-005", "POL-007"),
     Checkpoint.APPROVAL: ("POL-009",),

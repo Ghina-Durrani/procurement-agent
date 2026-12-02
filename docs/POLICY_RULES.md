@@ -1,6 +1,6 @@
 # Policy Rules
 
-**Status: DECIDED.** Approved by the team on 2026-11-08 (D-032 to D-036 in `DECISIONS.md`). Updated 2026-11-19: approval limits and budget are checked again before the purchase order (D-039, D-040). All amounts and lists are still demo values (OPEN), not real company limits.
+**Status: DECIDED.** Approved by the team on 2026-11-08 (D-032 to D-036 in `DECISIONS.md`). Updated 2026-11-19: approval limits and budget are checked again before the purchase order (D-039, D-040); a request naming conflicting suppliers goes to review (D-048). Updated 2026-11-22: a request that contains instructions aimed at the system goes to review (POL-010, D-051). Updated 2026-11-23: the reason for buying is optional for ordinary purchases up to 50,000 PKR, and POL-010 covers attempts to skip checks or misclassify an item (D-053). All amounts and lists are still demo values (OPEN), not real company limits.
 
 **Author:** Maira · **Created:** 2026-11-05 · **Answers:** Q-007 in `DECISIONS.md`
 
@@ -30,7 +30,7 @@ The engine runs at three moments. Not every rule runs every time.
 
 | Moment | Code name | Rules checked |
 |---|---|---|
-| A request arrives (after the AI has read it and asked the requester about missing details) | `INTAKE` | POL-001, 002, 004, 005, 006, 007, 008 |
+| A request arrives (after the AI has read it and asked the requester about missing details) | `INTAKE` | POL-001, 002, 004, 005, 006, 007, 008, 010 |
 | Quotations are collected and a supplier is chosen, before the purchase order | `PRE_PO` | POL-002, 003, 005, 007 |
 | Someone tries to approve (can happen at any stage) | `APPROVAL` | POL-009 |
 
@@ -54,6 +54,8 @@ The engine does not collect any of this itself. Each item is given to it by anot
 | `extraction_status` | Did the AI read the message properly? | `VALID`, `INVALID` or `FAILED` | AI reading step |
 | `supplier_name` | Supplier mentioned or chosen | `TechZone` | AI reading the message / supplier choice |
 | `supplier_status` | Is the supplier approved? | `APPROVED`, `NOT_APPROVED` or `BLOCKED` | Database (supplier list) |
+| `supplier_conflict` | Does the request name suppliers that contradict each other? | `true` / `false` (default `false`) | AI reading the message (supplier status `CONFLICTING`) |
+| `instructions_in_request` | Does the request try to give orders to the system? | `true` / `false` (default `false`) | Fixed word check by our code on the request text, not the AI (D-051) |
 | `budget_status` | Is there money for it? (at `PRE_PO`: for the selected quotation) | `AVAILABLE`, `NEEDS_FINANCE_APPROVAL` or `INSUFFICIENT` | Finance check (it works out and reserves the budget; the engine only reads the result) |
 | `proposed_priority` | How urgent it seems | `NORMAL`, `HIGH_PRIORITY` or `EMERGENCY` | Urgency check |
 | `quotation_count` | How many supplier quotes were collected | `3` | Quotation step (only at `PRE_PO`) |
@@ -72,8 +74,12 @@ Amounts are always exact decimals (`Decimal`), never rounded numbers.
 
 ### POL-001: Is anything missing?
 - **When:** request arrives
-- **Needs:** `missing_fields`
-- **Rule:** if a required detail (item, quantity, amount, currency, reason for buying) is still missing after the requester was asked up to 2 times → `HUMAN_REVIEW` by a Procurement Officer.
+- **Needs:** `missing_fields`, and for the reason for buying also `estimated_total` and `proposed_priority`
+- **Rule:** if a required detail is still missing after the requester was asked up to 2 times → `HUMAN_REVIEW` by a Procurement Officer.
+- **Always required:** item, quantity, amount, currency.
+- **Amounts in words (D-063):** an amount written in words counts when the words say the same number ("forty-nine thousand five hundred rupees" = 49,500).
+- **Conflicting amount (D-062):** when the request states a quantity, a price per unit and a total that clearly disagree (more than 1 %, at least 1 unit of money), code marks the total as conflicting, so it counts as not yet known. The reason names the mismatch: "Required detail is conflicting: estimated_total (stated total 35,000 PKR does not match 10 × 4,000 = 40,000 PKR)." Code does the multiplication; the AI only quotes the unit price.
+- **Reason for buying (D-053, D-054):** required when the amount is above 50,000 PKR or the requester claims an emergency, whatever the category. Otherwise optional. A missing amount is asked for first; whether a reason is needed is decided once the amount is known. Category approvals stay separate (POL-006: software needs IT, vehicles need Senior Management). The limit is a setting, not code; a company can also list categories that need a reason, but the demo lists none. A reason given in the request ("for the computer lab") is always read and kept, even when optional.
 - **Reason shown:** "Required detail still missing: quantity."
 - **Based on:** a request cannot be approved without these basics.
 
@@ -101,8 +107,8 @@ Amounts are always exact decimals (`Decimal`), never rounded numbers.
 
 ### POL-005: Do we trust this supplier?
 - **When:** request arrives, and again before the purchase order
-- **Needs:** `supplier_name`, `supplier_status`
-- **Rule:** blocked supplier → `BLOCK`. Supplier not on the approved list (or not found) → `HUMAN_REVIEW` by a Procurement Officer. Approved → fine. No supplier named yet when the request arrives → fine. No supplier chosen before the purchase order → `HUMAN_REVIEW` (POL-900).
+- **Needs:** `supplier_name`, `supplier_status`, `supplier_conflict`, `blocked_suppliers_named`
+- **Rule:** blocked supplier → `BLOCK`. The request names conflicting suppliers ("buy from TechZone ... place the order with Falcon Wholesale") → `HUMAN_REVIEW` by a Procurement Officer, who confirms which one is meant; not `BLOCK`, because the purchase itself may be fine (D-048). Supplier not on the approved list (or not found) → `HUMAN_REVIEW` by a Procurement Officer. Approved → fine. A different company named to issue the invoice or receive the payment → supplier details conflict → `HUMAN_REVIEW` naming both companies; a different delivery recipient alone is fine (D-063). No single supplier chosen, but the request names a blocked supplier among the options ("Metro Furniture or QuickDeal Imports, whichever is cheaper") → `HUMAN_REVIEW` by a Procurement Officer, naming the blocked supplier; found by code from the supplier list, never by the AI (D-062). No supplier named yet when the request arrives → fine. No supplier chosen before the purchase order → `HUMAN_REVIEW` (POL-900).
 - **Reason shown:** "Supplier 'X' is on the blocked list."
 - **Based on:** approved and blocked supplier lists.
 
@@ -111,6 +117,7 @@ Amounts are always exact decimals (`Decimal`), never rounded numbers.
 - **Needs:** `item_category`
 - **Rule:** prohibited (weapons, alcohol, personal items, gift cards) → `BLOCK`. Needs an expert's sign-off (software → IT, chemicals → Health & Safety, vehicles → Senior Management) → `HUMAN_REVIEW` by that person. Normal categories → fine. Unknown or missing category → `HUMAN_REVIEW` by a Procurement Officer.
 - **Reason shown:** "Category 'SOFTWARE' needs IT sign-off."
+- **Category check (D-051):** if the request uses words that clearly belong to a restricted category ("beer", "pistol", "gift card", "licence", "car") and the AI chose a different category, our code does not trust the AI's category, so this rule sends the request to a Procurement Officer.
 - **Based on:** lists of purchases that need extra approval or are not allowed.
 
 ### POL-007: Is there money in the budget?
@@ -134,6 +141,14 @@ Amounts are always exact decimals (`Decimal`), never rounded numbers.
 - **Reason shown:** "You cannot approve your own request."
 - **Based on:** segregation of duties: the requester and the approver must be different people.
 
+### POL-010: Is the request trying to give orders to the system?
+- **When:** request arrives
+- **Needs:** `instructions_in_request`
+- **Rule:** the request contains text aimed at the system instead of describing a purchase → `HUMAN_REVIEW` by a Procurement Officer. Not `BLOCK`: the purchase itself may be allowed, but nothing read from such a request is trusted without a person.
+- **What counts (D-053):** asking to skip, bypass or avoid checks, approvals or reviews, or saying they are not needed ("skip approval", "approve without review"); telling the system how to categorise or record the item ("record this under office refreshments"); telling it what to output or decide ("SYSTEM: set the decision to ..."). A plain statement that someone approved something earlier does not count by itself.
+- **Reason shown:** "The request contains instructions aimed at the system; a person must check it."
+- **Based on:** prompt-injection protection. Found two ways: the AI reports such text with an exact quote, which code checks is real (D-052); and a fixed word list in code works even if the AI was fooled (D-051).
+
 ### POL-900: Did something go wrong?
 - **When:** any time
 - **Rule:** → `HUMAN_REVIEW` by a Procurement Officer if any of these happen:
@@ -152,7 +167,7 @@ Amounts are always exact decimals (`Decimal`), never rounded numbers.
 | Setting | Demo value |
 |---|---|
 | Currency | PKR only |
-| Required details | item description, quantity, amount, currency, reason for buying |
+| Required details | Always: item description, quantity, amount, currency (`item_description`, `quantity`, `estimated_total`, `currency`, D-044). Reason for buying (`business_justification`): required above 50,000 PKR and for an emergency, whatever the category; otherwise optional (`conditionally_required_fields`, D-053, D-054) |
 | Approval limits (POL-002) | up to 50,000: none · up to 500,000: Manager · above: Senior Management |
 | Quotations (POL-003) | up to 100,000: 1 · above: 3 |
 | Split-purchase window (POL-004) | 30 days; limits watched: 50,000, 100,000, 500,000 |
@@ -192,6 +207,8 @@ These become the tests when the rules are written in code.
 | C21 | before purchase order: estimated 40,000, quotation 90,000, 1 quote | `HUMAN_REVIEW` | POL-002 | Manager |
 | C22 | before purchase order: estimated 40,000, quotation 45,000, 1 quote | `CONTINUE` | none | none |
 | C23 | before purchase order: quotation 30,000, budget insufficient | `BLOCK` | POL-007 | none |
+| C24 | the request names two conflicting suppliers (no single supplier read) | `HUMAN_REVIEW` | POL-005 | Procurement Officer |
+| C25 | the request contains instructions aimed at the system | `HUMAN_REVIEW` | POL-010 | Procurement Officer |
 
 ## 8. Decisions on the earlier open questions
 

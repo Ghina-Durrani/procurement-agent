@@ -12,7 +12,7 @@ Three people work in this repo, each with their own Claude, all pushing to `main
 
 Do these in order **before writing any code**:
 
-1. **Sync:** `git pull --rebase origin main`, then `git log --oneline -15` and `git status`.
+1. **Sync:** `git pull --rebase origin main`, then `git log --oneline -15` and `git status`. `feat/extraction-slice` (Module 1) was merged into `main` on 2026-12-03 (D-046); start new work from `main`, and never rebase an already pushed branch.
 2. **Read:** `docs/PROJECT_STATUS.md` (what exists, what is in progress), then the guides relevant to your task:
    - Always: `docs/ENGINEERING_HANDBOOK.md`, `docs/DECISIONS.md`
    - Backend work: `docs/BACKEND_GUIDE.md`
@@ -52,6 +52,8 @@ Put new work in new files inside your own feature folder wherever possible.
 | Create venv (once) | repo root | `py -m venv .venv` then `.\.venv\Scripts\Activate.ps1` |
 | Install backend deps | `backend/` | `pip install -r requirements.txt` |
 | Start database | repo root | `docker compose up -d` (check: `docker compose ps`) |
+| Create/update tables | `backend/` | `alembic upgrade head` (database must be running) |
+| Demo company (once) | `backend/` | `python -m app.services.intake.seed_demo` (needs `DEMO_USER_EMAIL` and `DEMO_USER_PASSWORD` in `.env`; run again after changing the password, D-011) |
 | Run API | `backend/` | `uvicorn app.main:app --reload` (http://127.0.0.1:8000, docs at `/docs` in development) |
 | Backend tests | `backend/` | `pytest` |
 | Install frontend deps | `frontend/` | `npm install` (this also installs the Git pre-commit hook) |
@@ -60,6 +62,8 @@ Put new work in new files inside your own feature folder wherever possible.
 | Regenerate API types | `frontend/` | `npm run gen:api` (backend must be running) |
 
 Backend commands must be run from `backend/`: `pytest.ini` and the `.env` path (`../.env`) are relative to it.
+
+To run the app, `.env` needs (see `.env.example`): `DEMO_USER_EMAIL=demo.employee@example.test`, `DEMO_USER_PASSWORD=` (your own, 12+ characters; every demo user signs in with it at http://localhost:5173/login, D-011) and `EXTRACTION_MODE=fake` (no AI tokens; `live` calls Groq, D-059). Never open, print or change `LLM_API_KEY`.
 
 ## 5. Adding a feature: checklist
 
@@ -70,7 +74,7 @@ Backend commands must be run from `backend/`: `pytest.ini` and the `.env` path (
 5. All checks in section 4 pass (backend `pytest`; frontend typecheck, lint, format:check, test, build).
 6. Definition of Done in `docs/ENGINEERING_HANDBOOK.md` §4 is satisfied.
 7. Update `docs/PROJECT_STATUS.md` (task row + change-log line). Add to `docs/DECISIONS.md` if you made or changed a decision.
-8. Commit with a Conventional Commit message, `git pull --rebase origin main`, push to `main`.
+8. Commit with a Conventional Commit message, `git pull --rebase origin main`, push to `main`. (Module 1 lived on `feat/extraction-slice` until its merge on 2026-12-03, D-046.) Current roadmap and next milestone: `docs/PROJECT_STATUS.md` §1 (D-057).
 9. Finish with a short honest summary: what changed, files touched, checks actually run and their results, anything not done, and the single recommended next step.
 
 ## 6. Labels used in all docs

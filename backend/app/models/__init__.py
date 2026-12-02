@@ -11,7 +11,7 @@ from app.models.sourcing import (
     RfqSupplier,
     SupplierEvaluation,
 )
-from app.models.tenancy import Organization, User
+from app.models.tenancy import Organization, User, UserSession
 
 __all__ = [
     "PurchaseOrder",
@@ -33,4 +33,5 @@ __all__ = [
     "Supplier",
     "SupplierCategory",
     "User",
+    "UserSession",
 ]

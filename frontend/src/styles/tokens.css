@@ -6,4 +6,9 @@
   --color-outcome-block-bg: #fee2e2;
   --color-outcome-review: #b45309;
   --color-outcome-review-bg: #fef3c7;
+  /* Request status tones (StatusBadge): waiting on the requester, and closed. */
+  --color-status-info: #1d4ed8;
+  --color-status-info-bg: #dbeafe;
+  --color-status-closed: #475569;
+  --color-status-closed-bg: #f1f5f9;
 }
