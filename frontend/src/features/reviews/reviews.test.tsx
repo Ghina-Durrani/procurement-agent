@@ -48,7 +48,7 @@ describe('Review queue', () => {
     renderAt('/reviews')
 
     const card = await screen.findByRole('article', { name: 'Review for Demo Employee' })
-    expect(within(card).getByText('Needs: MANAGER')).toBeInTheDocument()
+    expect(within(card).getByText('Needs: Manager')).toBeInTheDocument()
     expect(within(card).getByText('80000.00 PKR')).toBeInTheDocument()
     expect(within(card).getByText('POL-002')).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: 'Approve' }))

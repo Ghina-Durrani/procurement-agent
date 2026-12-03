@@ -24,25 +24,25 @@ const GROUPS: { title: string; statuses: string[]; Icon: LucideIcon; tone: strin
     title: 'Need your answer',
     statuses: ['NEEDS_CLARIFICATION'],
     Icon: HelpCircle,
-    tone: 'text-status-info',
+    tone: 'bg-status-info-bg text-status-info',
   },
   {
     title: 'Being reviewed',
     statuses: ['RECEIVED', 'AWAITING_APPROVAL', 'NEEDS_VERIFICATION'],
     Icon: Clock,
-    tone: 'text-outcome-review',
+    tone: 'bg-outcome-review-bg text-outcome-review',
   },
   {
     title: 'Approved',
     statuses: ['APPROVED', 'QUOTING', 'ORDERED'],
     Icon: CheckCircle2,
-    tone: 'text-outcome-continue',
+    tone: 'bg-outcome-continue-bg text-outcome-continue',
   },
   {
     title: 'Not approved',
     statuses: ['BLOCKED', 'REJECTED'],
     Icon: XCircle,
-    tone: 'text-outcome-block',
+    tone: 'bg-outcome-block-bg text-outcome-block',
   },
 ]
 
@@ -62,10 +62,12 @@ function StatCard({
   tone: string
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border bg-card p-4">
-      <Icon aria-hidden className={cn('size-8 shrink-0', tone)} />
+    <div className="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-sm">
+      <span className={cn('flex size-12 shrink-0 items-center justify-center rounded-xl', tone)}>
+        <Icon aria-hidden className="size-6" />
+      </span>
       <div>
-        <p className="text-2xl font-semibold tabular-nums">{value}</p>
+        <p className="text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
         <p className="text-sm text-muted-foreground">{title}</p>
       </div>
     </div>
@@ -84,25 +86,32 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            Welcome{me.data ? `, ${me.data.full_name}` : ''}
-          </h1>
-          <p className="text-sm text-muted-foreground">Here is where your purchases stand.</p>
+      <section
+        aria-label="Welcome"
+        className="relative overflow-hidden rounded-2xl bg-linear-to-br from-primary to-brand-deep p-6 text-primary-foreground shadow-md md:p-8"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+              Welcome{me.data ? `, ${me.data.full_name}` : ''}
+            </h1>
+            <p className="text-sm text-primary-foreground/85 md:text-base">
+              Here is where your purchases stand. Every decision is checked against company rules.
+            </p>
+          </div>
+          <Button asChild variant="secondary" className="shadow-sm">
+            <Link to="/requests/new">
+              <Plus aria-hidden />
+              New request
+            </Link>
+          </Button>
         </div>
-        <Button asChild>
-          <Link to="/requests/new">
-            <Plus aria-hidden />
-            New request
-          </Link>
-        </Button>
-      </div>
+      </section>
 
       {waitingForMe > 0 && (
         <Link
           to="/requests"
-          className="flex items-center justify-between gap-3 rounded-lg border border-status-info bg-status-info-bg p-4 text-status-info"
+          className="flex items-center justify-between gap-3 rounded-xl border border-status-info/30 bg-status-info-bg p-4 font-medium text-status-info shadow-sm"
         >
           <span>
             {waitingForMe === 1
@@ -116,10 +125,12 @@ export function DashboardPage() {
       {canReview && queue.isSuccess && (
         <Link
           to="/reviews"
-          className="flex items-center justify-between gap-3 rounded-lg border p-4 hover:bg-muted"
+          className="flex items-center justify-between gap-3 rounded-xl border bg-card p-5 shadow-sm transition-colors hover:bg-accent"
         >
           <span className="flex items-center gap-3">
-            <ClipboardCheck aria-hidden className="size-8 text-primary" />
+            <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
+              <ClipboardCheck aria-hidden className="size-6" />
+            </span>
             <span>
               <span className="block text-2xl font-semibold tabular-nums">
                 {queue.data.items.length}
@@ -166,15 +177,17 @@ export function DashboardPage() {
           </Link>
         </div>
         {recent.isSuccess && recent.data.items.length === 0 && (
-          <p className="text-sm text-muted-foreground">No requests yet.</p>
+          <p className="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground">
+            No requests yet. Start with “New request”: write it the way you would in an email.
+          </p>
         )}
         {recent.isSuccess && recent.data.items.length > 0 && (
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y rounded-xl border bg-card shadow-sm">
             {recent.data.items.slice(0, 5).map((item) => (
               <li key={item.id}>
                 <Link
                   to={`/requests/${item.id}`}
-                  className="flex flex-col gap-1 p-3 hover:bg-muted sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  className="flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-muted sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                 >
                   {/* Untrusted text, shown as plain text and cut by CSS only. */}
                   <span className="line-clamp-1 break-words">{item.message}</span>

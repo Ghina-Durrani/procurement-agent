@@ -11,4 +11,8 @@
   --color-status-info-bg: #dbeafe;
   --color-status-closed: #475569;
   --color-status-closed-bg: #f1f5f9;
+  /* Brand surfaces: the welcome banner and the sign-in panel. */
+  --color-brand-deep: #0b3b5b;
+  --color-brand-night: #0f1b33;
+  --color-sidebar-muted: #94a3b8;
 }

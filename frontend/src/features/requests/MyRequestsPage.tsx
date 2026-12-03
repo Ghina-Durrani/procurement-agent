@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/domain/PageHeader'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -13,23 +14,23 @@ export function MyRequestsPage() {
   const total = requests.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">My requests</h1>
-          {requests.isSuccess && total > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {total} {total === 1 ? 'request' : 'requests'}, newest first
-            </p>
-          )}
-        </div>
-        <Button asChild>
-          <Link to="/requests/new">
-            <Plus aria-hidden />
-            New request
-          </Link>
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="My requests"
+        description={
+          requests.isSuccess && total > 0
+            ? `${total} ${total === 1 ? 'request' : 'requests'}, newest first`
+            : undefined
+        }
+        actions={
+          <Button asChild>
+            <Link to="/requests/new">
+              <Plus aria-hidden />
+              New request
+            </Link>
+          </Button>
+        }
+      />
       {requests.isPending && (
         <div aria-label="Loading requests" className="flex flex-col gap-3">
           <Skeleton className="h-20 w-full" />
@@ -42,7 +43,7 @@ export function MyRequestsPage() {
         </p>
       )}
       {requests.isSuccess && total === 0 && (
-        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed p-6">
+        <div className="flex flex-col items-start gap-2 rounded-xl border border-dashed bg-card p-8">
           <p className="font-medium">You have not submitted any requests yet.</p>
           <p className="text-sm text-muted-foreground">
             Write what you need in your own words; the system checks it against company rules.

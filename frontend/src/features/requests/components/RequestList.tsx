@@ -21,7 +21,7 @@ type RequestListProps = { items: RequestSummary[] }
 export function RequestList({ items }: RequestListProps) {
   return (
     <>
-      <div className="hidden overflow-hidden rounded-lg border md:block">
+      <div className="hidden overflow-hidden rounded-xl border bg-card shadow-sm md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -57,7 +57,7 @@ export function RequestList({ items }: RequestListProps) {
       </div>
       <ul className="flex flex-col gap-3 md:hidden">
         {items.map((item) => (
-          <li key={item.id} className="rounded-lg border p-4">
+          <li key={item.id} className="rounded-xl border bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm text-muted-foreground">{formatDate(item.submitted_at)}</span>
               <StatusBadge status={item.status} />

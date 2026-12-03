@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/domain/PageHeader'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -25,11 +26,10 @@ export function AuditLogPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Audit log</h1>
-      <p className="text-sm text-muted-foreground">
-        Every recorded action in your company: requests, decisions, reviews and sign-ins. Records
-        cannot be changed or deleted.
-      </p>
+      <PageHeader
+        title="Audit log"
+        description="Every recorded action in your company: requests, decisions, reviews and sign-ins. Records cannot be changed or deleted."
+      />
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="action-filter">Event</Label>
@@ -65,7 +65,7 @@ export function AuditLogPage() {
       )}
       {log.isSuccess && log.data.items.length === 0 && <p>No events recorded.</p>}
       {log.isSuccess && log.data.items.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
           <Table>
             <TableHeader>
               <TableRow>

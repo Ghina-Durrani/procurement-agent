@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/components/domain/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { roleLabel } from '@/features/auth'
 import { fieldName, formatDate, groupRules } from '@/features/requests'
 import type { ReviewItem } from '../api'
 import { useAskForMoreDetails, useDecideReview } from '../hooks'
@@ -37,18 +38,20 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
   return (
     <article
       aria-label={`Review for ${item.requester_name}`}
-      className="flex flex-col gap-3 rounded-lg border p-4"
+      className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm md:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>
           From <span className="font-medium">{item.requester_name}</span> ·{' '}
           {formatDate(item.submitted_at)}
         </span>
-        <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs">
-          Needs: {item.required_role}
+        <span className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
+          Needs: {roleLabel(item.required_role)}
         </span>
       </div>
-      <p className="break-words whitespace-pre-wrap">{item.message}</p>
+      <p className="rounded-lg bg-muted p-4 leading-relaxed break-words whitespace-pre-wrap">
+        {item.message}
+      </p>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{fieldName('item_description')}</dt>
         <dd>{item.item_description ?? 'Not given'}</dd>
