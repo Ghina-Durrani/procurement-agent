@@ -452,3 +452,40 @@ def test_price_each_answer_to_the_total_and_currency_round(
     total = next(f for f in body["fields"] if f["name"] == "estimated_total")
     assert total["value"] == "36000"
     assert body["status"] == "APPROVED"
+
+
+# --- a delivery date that has already passed (Haya, 2026-12-06) -----------------------------
+
+PAST = "Need 3 office chairs from Metro Furniture for the new meeting room, Rs 30,000 total, needed by 1st January 2026."
+FUTURE = PAST.replace("2026", "2099")
+
+
+def _dated_reply(phrase: str) -> str:
+    values = {**_VALUES, "delivery_deadline": phrase}
+    evidence = {**_EVIDENCE, "delivery_deadline": phrase}
+    return scripted_reply(values, evidence)
+
+
+def test_a_past_delivery_date_is_asked_again(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    ai.script(_dated_reply("1st January 2026"))
+    body = _submit(client, PAST)
+    assert body["status"] == "NEEDS_CLARIFICATION"
+    [question] = body["clarifications"][0]["questions"]
+    assert question == {
+        "field": "delivery_deadline",
+        "question": "The date you gave has already passed. By when do you need it?",
+        "asked_by": None,
+    }
+    assert body["needed_by_date"] is None  # the passed date is not used
+    assert body["proposed_priority"] == "NORMAL"  # and does not raise the priority
+
+
+def test_a_future_delivery_date_goes_ahead(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    ai.script(_dated_reply("1st January 2099"))
+    body = _submit(client, FUTURE)
+    assert body["status"] == "APPROVED"
+    assert body["needed_by_date"] == "2099-01-01"

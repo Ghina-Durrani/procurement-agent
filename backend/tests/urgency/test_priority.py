@@ -40,7 +40,8 @@ NORMAL, URGENT, EMERGENCY = UrgencyLevel.NORMAL, UrgencyLevel.URGENT, UrgencyLev
         ("20 Nov", date(2026, 11, 20)),
         ("by 3rd December", date(2026, 12, 3)),
         ("December 1", date(2026, 12, 1)),
-        ("by 10 Nov", date(2026, 11, 10)),  # stays in the past: overdue, not next year
+        ("by 10 Nov", date(2027, 11, 10)),  # no year and passed: the next 10 Nov (2026-12-06)
+        ("by 10 Nov 2026", date(2026, 11, 10)),  # a written year stays as written
     ],
 )
 def test_clear_deadline_phrases(phrase: str, expected: date) -> None:
@@ -93,7 +94,7 @@ def test_urgent_words_give_high_priority_even_with_a_far_deadline() -> None:
         ("within 7 days", Priority.NORMAL, True, 7),
         ("within 8 days", Priority.NORMAL, False, 8),
         ("within two weeks", Priority.NORMAL, False, 14),
-        ("by 10 Nov", Priority.HIGH_PRIORITY, False, -9),  # overdue
+        ("by 10 Nov 2026", Priority.HIGH_PRIORITY, False, -9),  # overdue (written year)
     ],
 )
 def test_deadline_thresholds(phrase: str, priority: Priority, due_soon: bool, days_left: int) -> None:
@@ -116,7 +117,7 @@ def test_an_unreadable_deadline_is_ignored_and_explained() -> None:
 def test_reasons_explain_the_priority() -> None:
     assert propose(NORMAL, "by Friday").reasons == ["The deadline is in 1 day(s)."]
     assert propose(NORMAL, "within 5 days").reasons == ["Due soon: the deadline is in 5 days."]
-    assert propose(NORMAL, "by 10 Nov").reasons == ["The deadline passed 9 day(s) ago."]
+    assert propose(NORMAL, "by 10 Nov 2026").reasons == ["The deadline passed 9 day(s) ago."]
     assert propose(EMERGENCY, None).reasons == [
         "The requester claims an emergency (Senior Management must confirm)."
     ]
@@ -169,3 +170,10 @@ def test_a_deadline_next_year_is_not_overdue_or_high() -> None:
     proposal = propose_priority(UrgencyLevel.NORMAL, "needed by 1st january 2027", date(2026, 12, 6))
     assert proposal.deadline == date(2027, 1, 1)
     assert proposal.priority is Priority.NORMAL
+
+
+def test_a_date_without_a_year_is_never_in_the_past() -> None:
+    # Haya, 2026-12-06: "by 5 January" sent in December means next January.
+    assert resolve_deadline("by 5 January", date(2026, 12, 6)) == date(2027, 1, 5)
+    assert resolve_deadline("by 3rd December", date(2026, 12, 6)) == date(2027, 12, 3)
+    assert resolve_deadline("by 20 December", date(2026, 12, 6)) == date(2026, 12, 20)

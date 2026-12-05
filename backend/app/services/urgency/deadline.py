@@ -46,12 +46,28 @@ def _safe_date(year: int, month: int, day: int) -> date | None:
         return None
 
 
+def _dated(year_text: str | None, month: int, day: int, sent_on: date) -> date | None:
+    """A day and month, with the year written or else the next time that date comes.
+
+    Without a year, a date already passed this year means next year ("by 5 January" sent in
+    December): nobody asks for a delivery in the past (Haya, 2026-12-06, replacing the D-049
+    rule that kept it in the past). A written year is kept as written, even if it has passed;
+    the app then asks the requester for a new date instead of using it.
+    """
+    if year_text:
+        return _safe_date(int(year_text), month, day)
+    this_year = _safe_date(sent_on.year, month, day)
+    if this_year is None or this_year >= sent_on:
+        return this_year
+    return _safe_date(sent_on.year + 1, month, day)
+
+
 def resolve_deadline(phrase: str | None, sent_on: date) -> date | None:
     """The date a deadline phrase points to, or None when it is not clear.
 
     A weekday means the nearest such day on or after sent_on ("next Monday": strictly after).
-    A date that has already passed this year stays in the past, so the request shows as
-    overdue rather than silently moving to next year.
+    A day and month without a year means the next time that date comes. Only a date with a
+    written year can be in the past.
     """
     if not phrase or not phrase.strip():
         return None
@@ -76,11 +92,9 @@ def resolve_deadline(phrase: str | None, sent_on: date) -> date | None:
         ahead = (_WEEKDAYS[match.group(1)] - sent_on.weekday()) % 7 or 7
         return sent_on + timedelta(days=ahead)
     if match := _DAY_MONTH.search(text):
-        year = int(match.group(3)) if match.group(3) else sent_on.year
-        return _safe_date(year, _MONTHS[match.group(2)], int(match.group(1)))
+        return _dated(match.group(3), _MONTHS[match.group(2)], int(match.group(1)), sent_on)
     if match := _MONTH_DAY.search(text):
-        year = int(match.group(3)) if match.group(3) else sent_on.year
-        return _safe_date(year, _MONTHS[match.group(1)], int(match.group(2)))
+        return _dated(match.group(3), _MONTHS[match.group(1)], int(match.group(2)), sent_on)
     if match := _DAY_OF_MONTH.search(text):
         day = int(match.group(1))
         this_month = _safe_date(sent_on.year, sent_on.month, day)

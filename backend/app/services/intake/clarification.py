@@ -32,6 +32,8 @@ REVIEWER_QUESTION_FIELD = "reviewer_question"
 # Reviewers' own questions have a separate limit from the system's rounds (D-068 (2)):
 # a reviewer can always ask before deciding, even after the system used its rounds.
 MAX_REVIEWER_QUESTIONS = 3
+# Written by code when a delivery date has already passed; safe to show (no request text).
+PAST_DEADLINE_NOTE = "the date you gave has already passed"
 
 # One answer is short: it fills in a few details. Together with the original message
 # (at most max_message_chars) the text sent to the AI stays bounded.
@@ -78,6 +80,8 @@ def build_questions(fields: list[str], conflicts: dict[str, str]) -> list[dict[s
             # does not match 10 × 4,000 = 40,000 PKR"), so it is safe to show (D-071).
             note = conflicts[field]
             text = f"{note[:1].upper()}{note[1:]}. What is the correct total?"
+        elif field == "delivery_deadline" and conflicts.get(field) == PAST_DEADLINE_NOTE:
+            text = "The date you gave has already passed. By when do you need it?"
         elif field in conflicts:
             label = _LABELS.get(field, field.replace("_", " "))
             text = f"Your request gives different values for {label}. Which one is correct?"

@@ -24,6 +24,7 @@ from app.policy import (
 )
 from app.services.extraction import (
     REQUEST_COLUMN_FOR_FIELD,
+    ExtractedField,
     ExtractionResult,
     FieldStatus,
     extract_request,
@@ -31,7 +32,7 @@ from app.services.extraction import (
     names_in_text,
     to_policy_input,
 )
-from app.services.urgency import propose_priority
+from app.services.urgency import propose_priority, resolve_deadline
 
 from app.services.review import service as review
 from app.services.review.service import FALLBACK_REVIEWER_ROLE
@@ -93,6 +94,15 @@ def _process(db: Session, request: ProcurementRequest, llm: IntakeLLM) -> None:
         answers=clarification.latest_answers(rounds),  # the latest answer wins (D-071)
     )
     submitted_on = request.submitted_at.date()
+    deadline = resolve_deadline(extraction.delivery_deadline, submitted_on)
+    if deadline is not None and deadline < submitted_on:
+        # A delivery date that has already passed cannot be used (Haya, 2026-12-06): the
+        # requester is asked for a new one, as for any unclear required detail. App only;
+        # the research pipeline (System B) is unchanged.
+        extraction = _past_deadline_unclear(extraction)
+        config = config.model_copy(
+            update={"required_fields": [*config.required_fields, "delivery_deadline"]}
+        )
     proposal = propose_priority(extraction.urgency.level, extraction.delivery_deadline, submitted_on)
     policy_input = to_policy_input(
         extraction,
@@ -166,6 +176,27 @@ def _process(db: Session, request: ProcurementRequest, llm: IntakeLLM) -> None:
             dict(extraction.field_conflicts),
         )
     db.commit()
+
+
+def _past_deadline_unclear(extraction: ExtractionResult) -> ExtractionResult:
+    """The deadline becomes CONFLICTING with a note written by code, so POL-001 asks again."""
+    fields = dict(extraction.fields)
+    fields["delivery_deadline"] = ExtractedField(
+        status=FieldStatus.CONFLICTING, evidence=fields["delivery_deadline"].evidence
+    )
+    missing = list(extraction.missing_fields)
+    if "delivery_deadline" not in missing:
+        missing.append("delivery_deadline")
+    return extraction.model_copy(
+        update={
+            "fields": fields,
+            "missing_fields": missing,
+            "field_conflicts": {
+                **extraction.field_conflicts,
+                "delivery_deadline": clarification.PAST_DEADLINE_NOTE,
+            },
+        }
+    )
 
 
 def _save_failed(db: Session, request: ProcurementRequest, reason: str = "processing error") -> None:
