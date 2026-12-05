@@ -112,8 +112,16 @@ def test_code_explains_a_mismatch_the_model_already_flagged() -> None:
     assert "10 × 4,000 = 40,000" in result.field_conflicts["estimated_total"]
 
 
-def test_code_never_relaxes_a_conflict_the_model_reported() -> None:
-    result = _extract(*_webcams("4,000", "39,000", total_status="CONFLICTING"))
+def test_small_difference_the_model_flagged_still_gets_a_clear_question() -> None:
+    # The model may flag a 6 % difference despite the prompt; code never relaxes its conflict,
+    # but explains it, so the question shows the amounts (live test 2026-12-05, T2).
+    result = _extract(*_webcams("5,100", "48,000", total_status="CONFLICTING"))
+    assert result.fields["estimated_total"].status is CONFLICTING
+    assert "48,000 PKR does not match 10 × 5,100 = 51,000 PKR" in result.field_conflicts["estimated_total"]
+
+
+def test_model_conflict_with_matching_amounts_gets_no_amount_note() -> None:
+    result = _extract(*_webcams("4,000", "40,000", total_status="CONFLICTING"))
     assert result.fields["estimated_total"].status is CONFLICTING
     assert result.field_conflicts == {}
 

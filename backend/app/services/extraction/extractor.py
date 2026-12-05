@@ -290,7 +290,8 @@ def _check_total(
       person) and the explanation is returned;
     - within the tolerance, a higher calculated total is returned for the rules (D-071).
     If the model already marked the total CONFLICTING, the stated amount is read from its
-    quote, only to explain a clear mismatch; the status is never relaxed. A unit price the
+    quote to explain any difference, even a small one, so the requester gets a clear
+    question with the amounts; the status is never relaxed. A unit price the
     request gives but that could not be read also makes the total CONFLICTING: it cannot be
     checked, so fail closed. Quantity or total missing means no check: nothing is guessed.
     """
@@ -312,10 +313,11 @@ def _check_total(
     if stated is None:
         return None, None
     calculated = Decimal(quantity.value) * unit_price
-    if abs(calculated - stated) <= max(Decimal(1), calculated * TOTAL_TOLERANCE):
-        if total.status is PRESENT and calculated > stated:
-            return None, calculated
-        return None, None
+    within = abs(calculated - stated) <= max(Decimal(1), calculated * TOTAL_TOLERANCE)
+    if within and total.status is PRESENT:
+        return None, (calculated if calculated > stated else None)
+    if within and calculated == stated:
+        return None, None  # the model's conflict is about something else; nothing to explain
     fields["estimated_total"] = ExtractedField(status=FieldStatus.CONFLICTING, evidence=total.evidence)
     currency = fields["currency"].value if fields["currency"].status is PRESENT else None
     unit = f" {currency}" if currency else ""
