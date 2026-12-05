@@ -86,9 +86,12 @@ PAYMENT PARTY (only used to check the supplier):
   names, exactly as written. A delivery recipient is not a payment party.
 
 UNIT PRICE (only used to check the total):
-- "unit_price": the price of ONE unit, exactly as written ("Rs 4,000 each", "Rs 500 per box").
-  PRESENT only when the request has one item with one stated price per unit; quote those words.
+- "unit_price": the price of ONE unit. "value" is the plain number only (4000 for "Rs 4,000
+  each"); "evidence" quotes the words exactly as written ("Rs 4,000 each", "Rs 500 per box").
+  PRESENT only when the request has one item with one stated price per unit.
   Otherwise MISSING. Never calculate it from the total.
+- Do not compare the unit price with the total yourself; our code does that. A stated total
+  is reported as written, even if it seems not to match the unit price.
 
 CATEGORY CODES:
 {categories}

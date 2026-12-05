@@ -150,6 +150,35 @@ describe('Request details page', () => {
     expect(container.querySelector('img, script, b, i')).toBeNull()
   })
 
+  it('shows the higher amount the rules used next to the stated total', async () => {
+    const request = aRequest({
+      status: 'AWAITING_APPROVAL',
+      extraction_status: 'VALID',
+      missing_fields: [],
+      fields: [
+        { name: 'item_description', status: 'PRESENT', value: 'desk lamps' },
+        { name: 'estimated_total', status: 'PRESENT', value: '48000' },
+      ],
+      amount_for_approval: { amount: '51000', quantity: 10, unit_price: '5100', currency: 'PKR' },
+      clarifications: [],
+    })
+    server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))
+    renderAt(`/requests/${request.id}`)
+
+    expect(await screen.findByRole('cell', { name: '48000' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Amount used for approval' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '51,000 PKR (10 × 5,100)' })).toBeInTheDocument()
+  })
+
+  it('shows no extra amount row when the stated total was used', async () => {
+    const request = aRequest({ extraction_status: 'VALID' })
+    server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))
+    renderAt(`/requests/${request.id}`)
+
+    expect(await screen.findByRole('cell', { name: 'office chairs' })).toBeInTheDocument()
+    expect(screen.queryByText('Amount used for approval')).not.toBeInTheDocument()
+  })
+
   it('explains a failed read without blaming the employee for missing details', async () => {
     const request = aRequest({
       status: 'NEEDS_VERIFICATION',

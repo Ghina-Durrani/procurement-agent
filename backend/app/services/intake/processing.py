@@ -82,15 +82,15 @@ def _process(db: Session, request: ProcurementRequest, llm: IntakeLLM) -> None:
     config, config_id = policy
 
     # The original text plus any answered clarification rounds (the original is never edited).
-    text = clarification.text_for_extraction(
-        request.raw_message, clarification.rounds_of(db, request)
-    )
+    rounds = clarification.rounds_of(db, request)
+    text = clarification.text_for_extraction(request.raw_message, rounds)
     extraction = extract_request(
         text,
         llm.client,
         categories=known_categories(config),
         required_fields=config.fields_to_collect(),
         max_chars=len(text) + 1,  # the API already enforced the length limits
+        answers=clarification.latest_answers(rounds),  # the latest answer wins (D-071)
     )
     submitted_on = request.submitted_at.date()
     proposal = propose_priority(extraction.urgency.level, extraction.delivery_deadline, submitted_on)
@@ -105,7 +105,7 @@ def _process(db: Session, request: ProcurementRequest, llm: IntakeLLM) -> None:
             db, request.organization_id, extraction.supplier_name
         ),
         budget_status=company_facts.budget_status(
-            db, request.organization_id, extraction.estimated_total, extraction.currency, submitted_on
+            db, request.organization_id, extraction.total_for_rules, extraction.currency, submitted_on
         ),
         proposed_priority=proposal.priority,
         recent_requests=company_facts.recent_requests(db, request, config.split_window_days),

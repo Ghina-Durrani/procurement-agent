@@ -74,7 +74,10 @@ export function RequestDetailPage() {
                   {request.data.read_by && (
                     <p className="text-xs text-muted-foreground">Read by: {request.data.read_by}</p>
                   )}
-                  <FieldTable fields={request.data.fields} />
+                  <FieldTable
+                    fields={request.data.fields}
+                    amountForApproval={request.data.amount_for_approval}
+                  />
                 </section>
               </Panel>
             )}

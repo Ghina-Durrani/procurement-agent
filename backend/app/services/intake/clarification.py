@@ -65,11 +65,17 @@ def build_questions(fields: list[str], conflicts: dict[str, str]) -> list[dict[s
     """One fixed question per field. A conflicting field asks which value is right.
 
     The conflict note itself is not shown: it was written from the AI's reading and could
-    quote the request; the employee only needs to know which detail to state clearly.
+    quote the request; the employee only needs to know which detail to state clearly. The one
+    exception is the total check, whose note contains only amounts our code checked (D-071).
     """
     questions = []
     for field in fields:
-        if field in conflicts:
+        if field == "estimated_total" and field in conflicts:
+            # Code wrote this note from amounts it checked itself ("stated total 35,000 PKR
+            # does not match 10 × 4,000 = 40,000 PKR"), so it is safe to show (D-071).
+            note = conflicts[field]
+            text = f"{note[:1].upper()}{note[1:]}. What is the correct total?"
+        elif field in conflicts:
             label = _LABELS.get(field, field.replace("_", " "))
             text = f"Your request gives different values for {label}. Which one is correct?"
         else:
@@ -95,6 +101,27 @@ def text_for_extraction(original: str, rounds: list[Clarification]) -> str:
             f"Requester's answer: {round_.answer_text}"
         )
     return "\n\n".join(parts)
+
+
+def latest_answers(rounds: list[Clarification]) -> dict[str, str]:
+    """The latest answer per field, for rounds that asked about one field only (D-071).
+
+    With one question the answer can only be about that field, so code may use it directly
+    (the extractor decides whether it holds one clear value). A round with several questions
+    is left to the AI's reading of the whole text, with one exception: total plus currency,
+    the pair asked whenever the amount is missing, is read as an answer about the total
+    ("Rs 600,000"); the currency is still read by the AI (D-071 (7)).
+    """
+    answers: dict[str, str] = {}
+    for round_ in sorted(rounds, key=lambda r: r.round_number):
+        if round_.answer_text is None:
+            continue
+        fields = [question.get("field") for question in round_.questions]
+        if len(fields) == 1 and isinstance(fields[0], str):
+            answers[fields[0]] = round_.answer_text
+        elif sorted(f for f in fields if isinstance(f, str)) == ["currency", "estimated_total"] and len(fields) == 2:
+            answers["estimated_total"] = round_.answer_text
+    return answers
 
 
 def rounds_of(db: Session, request: ProcurementRequest) -> list[Clarification]:

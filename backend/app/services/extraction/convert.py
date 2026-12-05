@@ -80,7 +80,7 @@ def to_policy_input(
         submitted_at=submitted_at,
         extraction_status=result.status,
         missing_fields=list(result.missing_fields),
-        estimated_total=result.estimated_total,
+        estimated_total=result.total_for_rules,
         currency=result.currency,
         item_category=result.item_category,
         supplier_name=result.supplier_name,

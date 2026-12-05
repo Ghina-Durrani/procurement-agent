@@ -5,6 +5,7 @@ frontend shows it as plain text, never as HTML.
 """
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
@@ -158,6 +159,19 @@ class FieldRead(BaseModel):
     value: str | None
 
 
+class AmountCheckRead(BaseModel):
+    """The amount the rules used when it is higher than the stated total (D-071, D-072).
+
+    Code worked it out as quantity × unit price, both backed by the request's own words.
+    The stated total stays in `fields` exactly as written.
+    """
+
+    amount: str
+    quantity: int
+    unit_price: str
+    currency: str | None = None
+
+
 class RequestSummary(BaseModel):
     id: uuid.UUID
     status: RequestStatus
@@ -188,6 +202,8 @@ class RequestDetail(RequestSummary):
     extraction_status: ExtractionStatus | None = None
     missing_fields: list[str] = []
     fields: list[FieldRead] = []
+    # Set only when the rules used a higher calculated amount than the stated total.
+    amount_for_approval: AmountCheckRead | None = None
     # D-067: True only for reviewers. Requesters get `reasons` in plain words, and `decision`
     # and `read_by` are left out of their answer entirely (not just hidden in the browser).
     full_details: bool = False
@@ -222,6 +238,7 @@ class RequestDetail(RequestSummary):
             extraction_status=request.extraction_status,
             missing_fields=list(request.missing_fields or []),
             fields=_fields(extraction),
+            amount_for_approval=_amount_for_approval(extraction),
             full_details=full_details,
             reasons=(
                 plain_reasons(evaluation.triggered_rules, request.status)
@@ -249,6 +266,35 @@ def _fields(extraction: Extraction | None) -> list[FieldRead]:
         shown = str(value) if status == "PRESENT" and value is not None else None
         result.append(FieldRead(name=name, status=status, value=shown))
     return result
+
+
+def _amount_for_approval(extraction: Extraction | None) -> AmountCheckRead | None:
+    """Quantity × unit price, shown only when the rules used it instead of the stated total."""
+    if extraction is None:
+        return None
+    data: dict[str, Any] = extraction.extracted_data
+    fields: dict[str, Any] = data.get("fields", {})
+    try:
+        calculated = Decimal(str(data["calculated_total"]))
+        stated = Decimal(str(fields["estimated_total"]["value"]))
+        quantity = int(fields["quantity"]["value"])
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return None
+    # Equal only when the total was worked out from a price per item (D-071 (7)).
+    if calculated < stated or quantity <= 0:
+        return None
+    currency = fields.get("currency") or {}
+    return AmountCheckRead(
+        amount=_plain(calculated),
+        quantity=quantity,
+        unit_price=_plain(calculated / quantity),
+        currency=str(currency["value"]) if currency.get("status") == "PRESENT" and currency.get("value") else None,
+    )
+
+
+def _plain(value: Decimal) -> str:
+    # "51000", "3333.33": no exponent, no trailing zeros, the same style as the field values.
+    return format(value.normalize(), "f")
 
 
 class RequestList(BaseModel):
