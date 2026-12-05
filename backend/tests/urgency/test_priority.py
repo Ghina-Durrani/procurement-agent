@@ -147,3 +147,25 @@ def test_priority_step_has_no_clock_database_or_llm_imports() -> None:
         # date.today() / datetime.now() would make results depend on when they run.
         source = path.read_text(encoding="utf-8")
         assert "today()" not in source and ".now(" not in source, path.name
+
+
+@pytest.mark.parametrize(
+    ("phrase", "expected"),
+    [
+        ("needed by 1st january 2027", date(2027, 1, 1)),
+        ("January 1 2027", date(2027, 1, 1)),
+        ("1 jan 2027", date(2027, 1, 1)),
+        ("March 3rd, 2027", date(2027, 3, 3)),
+        ("by 20th of december 2026", date(2026, 12, 20)),
+    ],
+)
+def test_a_written_year_is_used(phrase: str, expected: date) -> None:
+    # Manual test round 5 (2026-12-06): "1st january 2027" became 1 Jan 2026, shown as
+    # "passed 339 days ago" and raised to High priority.
+    assert resolve_deadline(phrase, date(2026, 12, 6)) == expected
+
+
+def test_a_deadline_next_year_is_not_overdue_or_high() -> None:
+    proposal = propose_priority(UrgencyLevel.NORMAL, "needed by 1st january 2027", date(2026, 12, 6))
+    assert proposal.deadline == date(2027, 1, 1)
+    assert proposal.priority is Priority.NORMAL

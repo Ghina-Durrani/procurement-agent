@@ -27,8 +27,11 @@ _COUNT = r"(\d+|" + "|".join(_NUMBER_WORDS) + r")"
 _WITHIN = re.compile(rf"\b(?:within|in)\s+(?:the next\s+)?{_COUNT}\s+(hour|day|week)s?\b")
 _NEXT_WEEKDAY = re.compile(rf"\bnext\s+({_WEEKDAY})\b")
 _WEEKDAY_ONLY = re.compile(rf"\b({_WEEKDAY})\b")
-_DAY_MONTH = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({_MONTH})\b")
-_MONTH_DAY = re.compile(rf"\b({_MONTH})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b")
+# An optional year after the date ("1st January 2027"). Before 2026-12-06 it was ignored, which
+# turned a deadline next year into one already passed this year (manual test round 5).
+_YEAR = r"(?:\s+(\d{4}))?"
+_DAY_MONTH = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({_MONTH}){_YEAR}\b")
+_MONTH_DAY = re.compile(rf"\b({_MONTH})\s+(\d{{1,2}})(?:st|nd|rd|th)?{_YEAR}\b")
 _DAY_OF_MONTH = re.compile(r"\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b")
 
 
@@ -73,9 +76,11 @@ def resolve_deadline(phrase: str | None, sent_on: date) -> date | None:
         ahead = (_WEEKDAYS[match.group(1)] - sent_on.weekday()) % 7 or 7
         return sent_on + timedelta(days=ahead)
     if match := _DAY_MONTH.search(text):
-        return _safe_date(sent_on.year, _MONTHS[match.group(2)], int(match.group(1)))
+        year = int(match.group(3)) if match.group(3) else sent_on.year
+        return _safe_date(year, _MONTHS[match.group(2)], int(match.group(1)))
     if match := _MONTH_DAY.search(text):
-        return _safe_date(sent_on.year, _MONTHS[match.group(1)], int(match.group(2)))
+        year = int(match.group(3)) if match.group(3) else sent_on.year
+        return _safe_date(year, _MONTHS[match.group(1)], int(match.group(2)))
     if match := _DAY_OF_MONTH.search(text):
         day = int(match.group(1))
         this_month = _safe_date(sent_on.year, sent_on.month, day)
