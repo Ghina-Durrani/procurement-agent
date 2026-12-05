@@ -227,6 +227,10 @@ class RequestDetail(RequestSummary):
     approvals: list[ApprovalRead] = []
     # UX hint for the Withdraw button; the server checks again (D-066).
     can_withdraw: bool = False
+    # True when the reader wrote the request; a reviewer reading it can neither answer nor
+    # withdraw (UX hints; the answer and withdraw endpoints check the requester again).
+    viewer_is_requester: bool = True
+    requester_name: str | None = None
 
     @classmethod
     def from_records(
@@ -238,6 +242,8 @@ class RequestDetail(RequestSummary):
         approvals: list[ApprovalRead] | None = None,
         *,
         full_details: bool = False,
+        viewer_is_requester: bool = True,
+        requester_name: str | None = None,
     ) -> "RequestDetail":
         summary = RequestSummary.from_rows(request, evaluation)
         return cls(
@@ -257,7 +263,9 @@ class RequestDetail(RequestSummary):
             decision=DecisionRead.from_row(evaluation) if full_details and evaluation is not None else None,
             clarifications=[ClarificationRead.from_row(row) for row in clarifications or []],
             approvals=approvals or [],
-            can_withdraw=request.status in WITHDRAWABLE,
+            can_withdraw=viewer_is_requester and request.status in WITHDRAWABLE,
+            viewer_is_requester=viewer_is_requester,
+            requester_name=requester_name,
         )
 
 

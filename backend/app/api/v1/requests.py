@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from app.api.deps import CurrentUser, DbSession, IntakeAI
-from app.models import ProcurementRequest
+from app.models import ProcurementRequest, User
 from app.models.enums import ApprovalDecision
 from app.schemas.requests import (
     ApprovalRead,
@@ -22,7 +22,7 @@ from app.services.intake.withdraw import withdraw_request
 from app.services.review.service import UNDER_REVIEW, approvals_of
 from app.services.intake.service import (
     count_own_requests_by_status,
-    get_own_request,
+    get_readable_request,
     latest_evaluations,
     latest_extraction,
     list_own_requests,
@@ -34,6 +34,7 @@ router = APIRouter(prefix="/requests", tags=["requests"])
 
 def _detail(db: DbSession, user: CurrentUser, request: ProcurementRequest) -> RequestDetail:
     evaluation = latest_evaluations(db, user, [request.id]).get(request.id)
+    requester = db.get(User, request.requester_id)
     return RequestDetail.from_records(
         request,
         latest_extraction(db, request),
@@ -53,6 +54,8 @@ def _detail(db: DbSession, user: CurrentUser, request: ProcurementRequest) -> Re
         ],
         # Decided on the server from the user's role (D-067); the client cannot ask for more.
         full_details=is_reviewer(db, user),
+        viewer_is_requester=request.requester_id == user.id,
+        requester_name=requester.full_name if requester is not None else None,
     )
 
 
@@ -87,7 +90,8 @@ def request_stats(db: DbSession, user: CurrentUser) -> RequestStats:
 
 @router.get("/{request_id}", response_model=RequestDetail)
 def read_request(request_id: uuid.UUID, db: DbSession, user: CurrentUser) -> RequestDetail:
-    return _detail(db, user, get_own_request(db, user, request_id))
+    """The requester's own request; a reviewer of the same company may read any (R3-13)."""
+    return _detail(db, user, get_readable_request(db, user, request_id, is_reviewer(db, user)))
 
 
 @router.post("/{request_id}/clarifications", response_model=RequestDetail)

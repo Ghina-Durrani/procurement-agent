@@ -134,7 +134,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Request */
+        /**
+         * Read Request
+         * @description The requester's own request; a reviewer of the same company may read any (R3-13).
+         */
         get: operations["read_request_api_v1_requests__request_id__get"];
         put?: never;
         post?: never;
@@ -556,6 +559,13 @@ export interface components {
              * @default false
              */
             can_withdraw: boolean;
+            /**
+             * Viewer Is Requester
+             * @default true
+             */
+            viewer_is_requester: boolean;
+            /** Requester Name */
+            requester_name?: string | null;
         };
         /** RequestHistory */
         RequestHistory: {

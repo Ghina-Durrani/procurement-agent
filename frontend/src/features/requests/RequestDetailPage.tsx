@@ -20,21 +20,26 @@ function Panel({ children }: { children: ReactNode }) {
 export function RequestDetailPage() {
   const { id = '' } = useParams()
   const request = useRequest(id)
+  // A reviewer may read a colleague's request (R3-13): label it for them and lead back to
+  // the review queue instead of "my requests".
+  const mine = request.data?.viewer_is_requester ?? true
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Request details"
         back={
           <Link
-            to="/requests"
+            to={mine ? '/requests' : '/reviews'}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft aria-hidden className="size-4" />
-            Back to my requests
+            {mine ? 'Back to my requests' : 'Back to the review queue'}
           </Link>
         }
         description={
-          request.isSuccess ? `Sent ${formatDate(request.data.submitted_at)}` : undefined
+          request.isSuccess
+            ? `${mine ? 'Sent' : `From ${request.data.requester_name ?? 'a colleague'} ·`} ${formatDate(request.data.submitted_at)}`
+            : undefined
         }
       />
       {request.isPending && <Skeleton aria-label="Loading request" className="h-40 w-full" />}
@@ -52,7 +57,7 @@ export function RequestDetailPage() {
             <Panel>
               <section aria-labelledby="message-heading" className="flex flex-col gap-3">
                 <h2 id="message-heading" className="text-lg font-semibold">
-                  Your message
+                  {mine ? 'Your message' : 'Message'}
                 </h2>
                 {/* The original text, exactly as written; plain text only. */}
                 <p className="rounded-lg bg-muted p-4 leading-relaxed break-words whitespace-pre-wrap">

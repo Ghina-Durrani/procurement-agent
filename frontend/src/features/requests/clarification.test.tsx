@@ -219,3 +219,23 @@ describe('Rounds and reviewer questions (D-068 (2))', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe("A reviewer reading a colleague's request (R3-13)", () => {
+  it('shows the exchange but no answer form or withdraw', async () => {
+    const request = aRequest({
+      viewer_is_requester: false,
+      can_withdraw: false,
+      requester_name: 'Demo Employee',
+    })
+    server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))
+    renderAt(`/requests/${request.id}`)
+
+    expect(
+      await screen.findByText('What is the estimated total cost of the whole request?'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send answer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Withdraw request/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Back to the review queue/ })).toBeInTheDocument()
+    expect(screen.getByText(/From Demo Employee/)).toBeInTheDocument()
+  })
+})

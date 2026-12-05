@@ -40,6 +40,8 @@ export function aRequest(changes: Partial<RequestDetail> = {}): RequestDetail {
     max_clarification_rounds: 2,
     max_reviewer_questions: 3,
     needed_by_date: null,
+    viewer_is_requester: true,
+    requester_name: 'Demo Employee',
     approvals: [],
     can_withdraw: true,
     ...changes,

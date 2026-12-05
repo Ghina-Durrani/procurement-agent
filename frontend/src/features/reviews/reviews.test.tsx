@@ -295,8 +295,16 @@ describe('Waiting for an answer and the Q&A (R3-12)', () => {
     const card = within(section).getByRole('article', { name: 'Review for Demo Employee' })
     expect(within(card).getByText('<b>Which department?</b>')).toBeInTheDocument() // as text
     expect(within(card).getByText('Not answered yet.')).toBeInTheDocument()
-    // The system's own question is not repeated on the reviewer's card.
-    expect(within(card).queryByText('Why is this purchase needed?')).not.toBeInTheDocument()
+    // System and reviewer questions are shown in separate groups, never mixed.
+    const system = within(card).getByRole('region', { name: 'System questions' })
+    expect(within(system).getByText('Why is this purchase needed?')).toBeInTheDocument()
+    expect(within(system).getByText('Old chairs are broken.')).toBeInTheDocument()
+    const reviewers = within(card).getByRole('region', { name: 'Reviewer questions' })
+    expect(within(reviewers).queryByText('Why is this purchase needed?')).not.toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'View full details →' })).toHaveAttribute(
+      'href',
+      '/requests/r1',
+    )
     expect(within(card).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: /Assigned to you/ })).toHaveTextContent('· 0')
   })

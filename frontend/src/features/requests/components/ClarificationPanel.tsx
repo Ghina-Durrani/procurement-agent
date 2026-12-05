@@ -19,7 +19,12 @@ type ClarificationPanelProps = { request: RequestDetail }
 export function ClarificationPanel({ request }: ClarificationPanelProps) {
   const rounds = request.clarifications
   const last = rounds[rounds.length - 1]
-  const open = request.status === 'NEEDS_CLARIFICATION' && last && last.answer === null
+  // Only the requester answers; a reviewer reading the page sees the exchange (R3-13).
+  const open =
+    request.viewer_is_requester &&
+    request.status === 'NEEDS_CLARIFICATION' &&
+    last &&
+    last.answer === null
   // The system's rounds and reviewers' questions have separate limits (D-068 (2)).
   let systemRound = 0
   const labels = rounds.map((round) =>
@@ -33,7 +38,12 @@ export function ClarificationPanel({ request }: ClarificationPanelProps) {
         Follow-up questions
       </h2>
       {rounds.map((round, index) => (
-        <RoundView key={round.round_number} round={round} label={labels[index] ?? ''} />
+        <RoundView
+          key={round.round_number}
+          round={round}
+          label={labels[index] ?? ''}
+          answerLabel={request.viewer_is_requester ? 'Your answer' : "Requester's answer"}
+        />
       ))}
       {open && (
         <AnswerForm
@@ -55,7 +65,15 @@ function isReviewerRound(round: ClarificationRound): boolean {
   return round.questions.some((q) => q.field === 'reviewer_question')
 }
 
-function RoundView({ round, label }: { round: ClarificationRound; label: string }) {
+function RoundView({
+  round,
+  label,
+  answerLabel,
+}: {
+  round: ClarificationRound
+  label: string
+  answerLabel: string
+}) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
       <p className="text-sm text-muted-foreground">
@@ -74,7 +92,7 @@ function RoundView({ round, label }: { round: ClarificationRound; label: string 
       </ul>
       {round.answer !== null && (
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">Your answer</p>
+          <p className="text-sm font-medium">{answerLabel}</p>
           <p className="break-words whitespace-pre-wrap">{round.answer}</p>
         </div>
       )}

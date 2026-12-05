@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/domain/ConfirmDialog'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,8 @@ import {
   groupRules,
 } from '@/features/requests'
 import type { ReviewItem } from '../api'
+
+type ClarificationRound = ReviewItem['clarifications'][number]
 import { useAskForMoreDetails, useDecideReview } from '../hooks'
 
 const MAX_COMMENT_CHARS = 1000
@@ -38,11 +41,10 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
     decide.reset()
     ask.reset()
   }
-  // Only reviewers' questions: the system's questions only fill in missing details, which
-  // the card already shows as fields (manual test round 3).
-  const reviewerRounds = item.clarifications.filter((round) =>
-    round.questions.some((q) => q.field === 'reviewer_question'),
-  )
+  const isReviewerRound = (round: ClarificationRound) =>
+    round.questions.some((q) => q.field === 'reviewer_question')
+  const reviewerRounds = item.clarifications.filter(isReviewerRound)
+  const systemRounds = item.clarifications.filter((round) => !isReviewerRound(round))
   const amount =
     item.estimated_total !== null ? `${item.estimated_total} ${item.currency ?? ''}`.trim() : null
 
@@ -90,28 +92,16 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
           ))}
         </ul>
       )}
-      {reviewerRounds.length > 0 && (
-        <section aria-label="Reviewer questions" className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium">Reviewer questions</h3>
-          {reviewerRounds.map((round) => (
-            <div key={round.round_number} className="rounded-lg border p-3 text-sm">
-              {round.questions.map((q) => (
-                // People's words (questions and answers): plain text only.
-                <p key={q.field} className="break-words whitespace-pre-wrap">
-                  <span className="text-muted-foreground">
-                    {q.asked_by ?? 'A reviewer'} asked:{' '}
-                  </span>
-                  {q.question}
-                </p>
-              ))}
-              <p className="mt-1 break-words whitespace-pre-wrap">
-                <span className="text-muted-foreground">Answer: </span>
-                {round.answer ?? 'Not answered yet.'}
-              </p>
-            </div>
-          ))}
-        </section>
-      )}
+      {/* Kept apart (manual test round 3): the system's questions fill in missing details;
+          a reviewer may still read the answers when a detail stayed unclear. */}
+      <QuestionsSection title="System questions" rounds={systemRounds} />
+      <QuestionsSection title="Reviewer questions" rounds={reviewerRounds} />
+      <Link
+        to={`/requests/${item.request_id}`}
+        className="w-fit text-sm font-medium text-primary underline-offset-4 hover:underline"
+      >
+        View full details →
+      </Link>
       {item.waiting_for_requester ? (
         <p className="text-sm text-muted-foreground">
           Waiting for {item.requester_name} to answer. You can decide once the answer is in.
@@ -227,5 +217,29 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
         }
       />
     </article>
+  )
+}
+
+/** One group of questions with the requester's answers. People's words: plain text only. */
+function QuestionsSection({ title, rounds }: { title: string; rounds: ClarificationRound[] }) {
+  if (rounds.length === 0) return null
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium">{title}</h3>
+      {rounds.map((round) => (
+        <div key={round.round_number} className="rounded-lg border p-3 text-sm">
+          {round.questions.map((q) => (
+            <p key={q.field} className="break-words whitespace-pre-wrap">
+              <span className="text-muted-foreground">{q.asked_by ?? 'System'} asked: </span>
+              {q.question}
+            </p>
+          ))}
+          <p className="mt-1 break-words whitespace-pre-wrap">
+            <span className="text-muted-foreground">Answer: </span>
+            {round.answer ?? 'Not answered yet.'}
+          </p>
+        </div>
+      ))}
+    </section>
   )
 }
