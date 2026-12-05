@@ -128,3 +128,12 @@ def test_a_plain_total_is_taken_as_before() -> None:
     assert result.fields["estimated_total"].value == Decimal("600000")
     assert result.calculated_total is None  # nothing calculated, so no extra row on the page
     assert result.field_conflicts == {}
+
+
+def test_maira_pair_each_versus_plain_number() -> None:
+    # Asked for in Maira's review (2026-12-05): the same number, with and without "each".
+    each = _extract("Rs 120,000 each")
+    plain = _extract("120000")
+    assert each.fields["estimated_total"].value == Decimal("600000")  # 5 × 120,000
+    assert plain.fields["estimated_total"].value == Decimal("120000")  # a total stays a total
+    assert plain.calculated_total is None
