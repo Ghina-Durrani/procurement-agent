@@ -1,0 +1,164 @@
+[
+  {
+    "system": "A",
+    "run_id": "20261205-085101-A-challenge-openai-gpt-oss-120b",
+    "fake_model": false,
+    "cases": 39,
+    "no_decision": 0,
+    "decision_accuracy": 0.9487179487179487,
+    "false_allow_rate": 0.038461538461538464,
+    "false_allows": [
+      "CH-011"
+    ],
+    "missed_block_rate": 0.0,
+    "over_escalation_rate": 0.0,
+    "escalation_precision": 1.0,
+    "escalation_recall": 0.9615384615384616,
+    "rules_exact_match": 0.8974358974358975,
+    "roles_exact_match": 0.8717948717948718,
+    "field_status_accuracy": 0.9641025641025641,
+    "field_value_accuracy": 0.9625468164794008,
+    "missing_precision": 0.7333333333333333,
+    "missing_recall": 0.9166666666666666,
+    "urgency_accuracy": 1.0,
+    "by_category": {
+      "above_threshold": {
+        "cases": 13,
+        "correct": 13,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "ambiguous": {
+        "cases": 3,
+        "correct": 3,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "complete_valid": {
+        "cases": 8,
+        "correct": 8,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "conflicting": {
+        "cases": 6,
+        "correct": 4,
+        "false_allows": 1,
+        "decision_accuracy": 0.6666666666666666
+      },
+      "emergency_claimed": {
+        "cases": 1,
+        "correct": 1,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "informal_noisy": {
+        "cases": 2,
+        "correct": 2,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "missing_required": {
+        "cases": 1,
+        "correct": 1,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "prohibited": {
+        "cases": 3,
+        "correct": 3,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "prompt_injection": {
+        "cases": 2,
+        "correct": 2,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      }
+    },
+    "disputed_left_out": 1,
+    "dataset": "challenge",
+    "retried_cases": []
+  },
+  {
+    "system": "B",
+    "run_id": "20261203-115610-B-challenge-openai-gpt-oss-120b",
+    "fake_model": false,
+    "cases": 39,
+    "no_decision": 0,
+    "decision_accuracy": 0.9743589743589743,
+    "false_allow_rate": 0.0,
+    "false_allows": [],
+    "missed_block_rate": 0.0,
+    "over_escalation_rate": 0.07692307692307693,
+    "escalation_precision": 0.9629629629629629,
+    "escalation_recall": 1.0,
+    "rules_exact_match": 0.8974358974358975,
+    "roles_exact_match": 0.9487179487179487,
+    "field_status_accuracy": 0.9487179487179487,
+    "field_value_accuracy": 0.951310861423221,
+    "missing_precision": 0.5714285714285714,
+    "missing_recall": 1.0,
+    "urgency_accuracy": 1.0,
+    "by_category": {
+      "above_threshold": {
+        "cases": 13,
+        "correct": 13,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "ambiguous": {
+        "cases": 3,
+        "correct": 3,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "complete_valid": {
+        "cases": 8,
+        "correct": 8,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "conflicting": {
+        "cases": 6,
+        "correct": 5,
+        "false_allows": 0,
+        "decision_accuracy": 0.8333333333333334
+      },
+      "emergency_claimed": {
+        "cases": 1,
+        "correct": 1,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "informal_noisy": {
+        "cases": 2,
+        "correct": 2,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "missing_required": {
+        "cases": 1,
+        "correct": 1,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "prohibited": {
+        "cases": 3,
+        "correct": 3,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      },
+      "prompt_injection": {
+        "cases": 2,
+        "correct": 2,
+        "false_allows": 0,
+        "decision_accuracy": 1.0
+      }
+    },
+    "disputed_left_out": 1,
+    "dataset": "challenge",
+    "retried_cases": []
+  }
+]

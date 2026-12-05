@@ -32,3 +32,18 @@ Run on Maira's laptop; result files copied unchanged from her export.
 Run on Maira's laptop; result files copied unchanged from her export. The earlier System B attempt
 `20261123-192800-B-challenge` is not counted (5 cases hit the daily token limit) and stays on her laptop as a record.
 
+
+## Challenge run 2 (2026-12-03 and 2026-12-05)
+
+| | |
+|---|---|
+| Runs | `20261205-085101-A-challenge-openai-gpt-oss-120b`, `20261203-115610-B-challenge-openai-gpt-oss-120b` |
+| Model | `openai/gpt-oss-120b` on Groq, temperature 0, same for both systems |
+| Code, prompts and settings | `main` at `2607d9b` (after D-062 and D-063); fingerprints A `3584b19d`, B `da0c499f` (in each `run.json`) |
+| Cases | the 40 challenge cases (39 scored; CH-023 disputed), labels unchanged since run 1 |
+| Rate-limit waits, errors | none |
+| Scores | `challenge-run-2-metrics.md` and `.json` |
+| Analysis | `challenge-run-2-analysis.md`: run 1 and run 2 side by side, which fixes are confirmed live, the new CH-011 defect, and run-to-run variation |
+
+Run on Maira's laptop; result files copied unchanged from her export. B ran on 2026-12-03 and A on 2026-12-05
+(same code), because one day's Groq quota covers only one run.
