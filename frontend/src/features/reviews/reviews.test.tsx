@@ -262,6 +262,15 @@ describe('Waiting for an answer and the Q&A (R3-12)', () => {
                 {
                   round_number: 1,
                   questions: [
+                    { field: 'business_justification', question: 'Why is this purchase needed?' },
+                  ],
+                  answer: 'Old chairs are broken.',
+                  asked_at: '2026-12-05T18:00:00Z',
+                  answered_at: '2026-12-05T18:01:00Z',
+                },
+                {
+                  round_number: 2,
+                  questions: [
                     {
                       field: 'reviewer_question',
                       question: '<b>Which department?</b>',
@@ -286,6 +295,8 @@ describe('Waiting for an answer and the Q&A (R3-12)', () => {
     const card = within(section).getByRole('article', { name: 'Review for Demo Employee' })
     expect(within(card).getByText('<b>Which department?</b>')).toBeInTheDocument() // as text
     expect(within(card).getByText('Not answered yet.')).toBeInTheDocument()
+    // The system's own question is not repeated on the reviewer's card.
+    expect(within(card).queryByText('Why is this purchase needed?')).not.toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: /Assigned to you/ })).toHaveTextContent('· 0')
   })

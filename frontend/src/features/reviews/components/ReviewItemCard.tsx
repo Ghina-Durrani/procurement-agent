@@ -38,6 +38,11 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
     decide.reset()
     ask.reset()
   }
+  // Only reviewers' questions: the system's questions only fill in missing details, which
+  // the card already shows as fields (manual test round 3).
+  const reviewerRounds = item.clarifications.filter((round) =>
+    round.questions.some((q) => q.field === 'reviewer_question'),
+  )
   const amount =
     item.estimated_total !== null ? `${item.estimated_total} ${item.currency ?? ''}`.trim() : null
 
@@ -85,16 +90,16 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
           ))}
         </ul>
       )}
-      {item.clarifications.length > 0 && (
-        <section aria-label="Questions and answers" className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium">Questions and answers</h3>
-          {item.clarifications.map((round) => (
+      {reviewerRounds.length > 0 && (
+        <section aria-label="Reviewer questions" className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">Reviewer questions</h3>
+          {reviewerRounds.map((round) => (
             <div key={round.round_number} className="rounded-lg border p-3 text-sm">
               {round.questions.map((q) => (
                 // People's words (questions and answers): plain text only.
                 <p key={q.field} className="break-words whitespace-pre-wrap">
                   <span className="text-muted-foreground">
-                    {q.asked_by ? `${q.asked_by} asked: ` : 'System asked: '}
+                    {q.asked_by ?? 'A reviewer'} asked:{' '}
                   </span>
                   {q.question}
                 </p>
