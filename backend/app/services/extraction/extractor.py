@@ -16,7 +16,7 @@ Rules this file keeps (CLAUDE.md hard rules 1-3 and 7):
 """
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -71,10 +71,15 @@ def extract_request(
     required_fields: Sequence[str],
     max_chars: int = 5000,
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+    answers: Mapping[str, str] | None = None,
 ) -> ExtractionResult:
-    """Extract the details of one request. See the module docstring for the guarantees."""
+    """Extract the details of one request. See the module docstring for the guarantees.
+
+    answers: the requester's latest answer per field, for follow-up rounds that asked about
+    one field only (D-071). The answer text must also be part of request_text.
+    """
     text = request_text.strip() if isinstance(request_text, str) else ""
-    result = _extract(text, llm, categories, required_fields, max_chars, max_attempts)
+    result = _extract(text, llm, categories, required_fields, max_chars, max_attempts, answers or {})
     # Checked on the text itself, so it holds even when the model failed or was fooled.
     found = [*result.instructions_found, *(instruction_phrases(text) if text else [])]
     return result.model_copy(update={"instructions_found": found}) if found else result
@@ -87,6 +92,7 @@ def _extract(
     required_fields: Sequence[str],
     max_chars: int,
     max_attempts: int,
+    answers: Mapping[str, str],
 ) -> ExtractionResult:
     if not text:
         return _stop(ExtractionStatus.INVALID, required_fields, "The request text is empty.")
@@ -112,7 +118,7 @@ def _extract(
         parsed, problem = _parse(raw)
         if parsed is not None:
             try:
-                return _check(parsed, text, categories, required_fields)
+                return _check(parsed, text, categories, required_fields, answers)
             except Exception:  # noqa: BLE001 - a bug here must still end in review
                 return _stop(
                     ExtractionStatus.FAILED, required_fields, "The model answer could not be processed."
@@ -156,6 +162,7 @@ def _check(
     text: str,
     categories: Sequence[str],
     required_fields: Sequence[str],
+    answers: Mapping[str, str],
 ) -> ExtractionResult:
     notes = [_short(note) for note in parsed.notes[:_MAX_NOTES] if note.strip()]
     fields: dict[str, ExtractedField] = {}
@@ -164,6 +171,7 @@ def _check(
         fields[name] = field
         if note:
             notes.append(note)
+    notes.extend(_apply_answers(fields, answers, text))
 
     backing_note = _back_category_with_item(fields)
     if backing_note:
@@ -176,7 +184,12 @@ def _check(
     if price_note:
         notes.append(price_note)
     conflicts: dict[str, str] = {}
-    mismatch = _check_total(fields, unit_price, unreadable=price_unreadable)
+    mismatch, calculated_total = _check_total(fields, unit_price, text, unreadable=price_unreadable)
+    if calculated_total is not None:
+        notes.append(
+            f"estimated_total: quantity × unit price is {_amount(calculated_total)}, within "
+            "10 % of the stated total but higher; the rules use the higher amount."
+        )
     if mismatch:
         conflicts["estimated_total"] = mismatch
         notes.append(f"estimated_total: {mismatch}; sent for checking.")
@@ -208,6 +221,7 @@ def _check(
         missing_fields=missing,
         ambiguities=notes[: _MAX_NOTES * 2],
         field_conflicts=conflicts,
+        calculated_total=calculated_total,
         instructions_found=instructions,
     )
 
@@ -216,9 +230,10 @@ def _check(
 _MONEY_FIELDS = ("estimated_total", "unit_price")
 
 # How far a stated total may be from quantity × unit price before it counts as a mismatch:
-# 1 % of the calculated total, and never less than 1 unit of money (rounding such as
-# 3 × 3,333.33 = 9,999.99 against "10,000" passes).
-TOTAL_TOLERANCE = Decimal("0.01")
+# 10 % of the calculated total, and never less than 1 unit of money (D-071; was 1 % in
+# D-062). A total is an estimate, so small differences are normal; within the tolerance the
+# rules use the higher of the two amounts, so a lower stated total cannot avoid a limit.
+TOTAL_TOLERANCE = Decimal("0.10")
 
 
 def _check_unit_price(parsed: LLMReply, text: str) -> tuple[Decimal | None, str | None, bool]:
@@ -261,36 +276,81 @@ def _one_amount(words: str) -> Decimal | None:
 
 
 def _check_total(
-    fields: dict[str, ExtractedField], unit_price: Decimal | None, *, unreadable: bool = False
-) -> str | None:
+    fields: dict[str, ExtractedField],
+    unit_price: Decimal | None,
+    text: str,
+    *,
+    unreadable: bool = False,
+) -> tuple[str | None, Decimal | None]:
     """Finding 13: code, not the model, multiplies quantity by unit price.
 
-    When quantity, unit price and stated total are all backed by the request and the total
-    clearly disagrees, the total becomes CONFLICTING (POL-001 sends it to a person) and the
-    explanation is returned. A unit price the request gives but that could not be read also
-    makes the total CONFLICTING: it cannot be checked, so fail closed. Quantity or total
-    missing means no check: nothing is guessed.
+    Returns (explanation of a mismatch, higher calculated total). When quantity, unit price
+    and stated total are all backed by the request:
+    - a difference above the tolerance makes the total CONFLICTING (POL-001 sends it to a
+      person) and the explanation is returned;
+    - within the tolerance, a higher calculated total is returned for the rules (D-071).
+    If the model already marked the total CONFLICTING, the stated amount is read from its
+    quote, only to explain a clear mismatch; the status is never relaxed. A unit price the
+    request gives but that could not be read also makes the total CONFLICTING: it cannot be
+    checked, so fail closed. Quantity or total missing means no check: nothing is guessed.
     """
     quantity, total = fields["quantity"], fields["estimated_total"]
-    if quantity.status is not PRESENT or total.status is not PRESENT:
-        return None
+    if quantity.status is not PRESENT or total.status not in (PRESENT, FieldStatus.CONFLICTING):
+        return None, None
     if unreadable:
+        if total.status is not PRESENT:
+            return None, None
         fields["estimated_total"] = ExtractedField(status=FieldStatus.CONFLICTING, evidence=total.evidence)
-        return "the request gives a unit price that could not be read, so the stated total cannot be checked"
-    if unit_price is None:
-        return None
-    if not isinstance(quantity.value, int) or not isinstance(total.value, Decimal):
-        return None
+        return "the request gives a unit price that could not be read, so the stated total cannot be checked", None
+    if unit_price is None or not isinstance(quantity.value, int):
+        return None, None
+    if total.status is PRESENT:
+        stated = total.value if isinstance(total.value, Decimal) else None
+    else:
+        quote = total.evidence or ""
+        stated = _one_amount(quote) if quote.strip() and _contains(text, quote) else None
+    if stated is None:
+        return None, None
     calculated = Decimal(quantity.value) * unit_price
-    if abs(calculated - total.value) <= max(Decimal(1), calculated * TOTAL_TOLERANCE):
-        return None
+    if abs(calculated - stated) <= max(Decimal(1), calculated * TOTAL_TOLERANCE):
+        if total.status is PRESENT and calculated > stated:
+            return None, calculated
+        return None, None
     fields["estimated_total"] = ExtractedField(status=FieldStatus.CONFLICTING, evidence=total.evidence)
     currency = fields["currency"].value if fields["currency"].status is PRESENT else None
     unit = f" {currency}" if currency else ""
     return (
-        f"stated total {_amount(total.value)}{unit} does not match "
+        f"stated total {_amount(stated)}{unit} does not match "
         f"{quantity.value} × {_amount(unit_price)} = {_amount(calculated)}{unit}"
-    )
+    ), None
+
+
+# Follow-up answers that code applies itself (D-071): numbers only, read deterministically.
+_ANSWER_FIELDS = ("estimated_total", "quantity")
+
+
+def _apply_answers(fields: dict[str, ExtractedField], answers: Mapping[str, str], text: str) -> list[str]:
+    """The requester's latest answer to a one-field follow-up replaces earlier values.
+
+    Only when the answer holds exactly one amount (quantity: a whole number above zero) and
+    is part of the text the model read. Anything else is left to the model's reading.
+    """
+    notes = []
+    for name, answer in answers.items():
+        if name not in _ANSWER_FIELDS or not answer.strip() or not _contains(text, answer):
+            continue
+        amount = _one_amount(answer)
+        if amount is None or amount <= 0:
+            continue
+        if name == "quantity":
+            if amount != amount.to_integral_value():
+                continue
+            value: int | Decimal = int(amount)
+        else:
+            value = amount
+        fields[name] = ExtractedField(status=PRESENT, value=value, evidence=_short(answer, 200))
+        notes.append(f"{name}: taken from the requester's latest follow-up answer.")
+    return notes
 
 
 def _check_payment_party(parsed: LLMReply, fields: dict[str, ExtractedField], text: str) -> str | None:

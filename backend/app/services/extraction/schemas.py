@@ -292,6 +292,10 @@ class ExtractionResult(BaseModel):
     # Why code marked a field CONFLICTING, for the decision reasons (for example a stated
     # total that does not match quantity × unit price). Field name -> plain explanation.
     field_conflicts: dict[str, str] = Field(default_factory=dict)
+    # Quantity × unit price, when code worked it out and it is within the tolerance of the
+    # stated total but higher (D-071). The rules then use this higher amount, so writing a
+    # lower total cannot avoid an approval limit; the stated total is kept as written.
+    calculated_total: Decimal | None = None
     # Why the status is INVALID or FAILED (never contains the request text).
     problems: list[str] = Field(default_factory=list)
     # Parts of the request that read like orders to the system, found by code (D-051).
@@ -323,6 +327,14 @@ class ExtractionResult(BaseModel):
     @property
     def estimated_total(self) -> Decimal | None:
         return self.value("estimated_total")
+
+    @property
+    def total_for_rules(self) -> Decimal | None:
+        """The amount the rules use: the stated total, or the higher calculated one (D-071)."""
+        stated = self.estimated_total
+        if stated is None or self.calculated_total is None:
+            return stated
+        return max(stated, self.calculated_total)
 
     @property
     def currency(self) -> str | None:

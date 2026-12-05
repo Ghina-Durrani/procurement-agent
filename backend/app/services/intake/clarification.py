@@ -65,11 +65,17 @@ def build_questions(fields: list[str], conflicts: dict[str, str]) -> list[dict[s
     """One fixed question per field. A conflicting field asks which value is right.
 
     The conflict note itself is not shown: it was written from the AI's reading and could
-    quote the request; the employee only needs to know which detail to state clearly.
+    quote the request; the employee only needs to know which detail to state clearly. The one
+    exception is the total check, whose note contains only amounts our code checked (D-071).
     """
     questions = []
     for field in fields:
-        if field in conflicts:
+        if field == "estimated_total" and field in conflicts:
+            # Code wrote this note from amounts it checked itself ("stated total 35,000 PKR
+            # does not match 10 × 4,000 = 40,000 PKR"), so it is safe to show (D-071).
+            note = conflicts[field]
+            text = f"{note[:1].upper()}{note[1:]}. What is the correct total?"
+        elif field in conflicts:
             label = _LABELS.get(field, field.replace("_", " "))
             text = f"Your request gives different values for {label}. Which one is correct?"
         else:
@@ -95,6 +101,23 @@ def text_for_extraction(original: str, rounds: list[Clarification]) -> str:
             f"Requester's answer: {round_.answer_text}"
         )
     return "\n\n".join(parts)
+
+
+def latest_answers(rounds: list[Clarification]) -> dict[str, str]:
+    """The latest answer per field, for rounds that asked about one field only (D-071).
+
+    With one question the answer can only be about that field, so code may use it directly
+    (the extractor decides whether it holds one clear value). A round with several questions
+    is left to the AI's reading of the whole text.
+    """
+    answers: dict[str, str] = {}
+    for round_ in sorted(rounds, key=lambda r: r.round_number):
+        if round_.answer_text is None or len(round_.questions) != 1:
+            continue
+        field = round_.questions[0].get("field")
+        if isinstance(field, str):
+            answers[field] = round_.answer_text
+    return answers
 
 
 def rounds_of(db: Session, request: ProcurementRequest) -> list[Clarification]:

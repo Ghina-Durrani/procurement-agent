@@ -90,6 +90,8 @@ UNIT PRICE (only used to check the total):
   each"); "evidence" quotes the words exactly as written ("Rs 4,000 each", "Rs 500 per box").
   PRESENT only when the request has one item with one stated price per unit.
   Otherwise MISSING. Never calculate it from the total.
+- Do not compare the unit price with the total yourself; our code does that. A stated total
+  is reported as written, even if it seems not to match the unit price.
 
 CATEGORY CODES:
 {categories}

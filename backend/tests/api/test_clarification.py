@@ -17,12 +17,13 @@ from app.services.intake.clarification import (
     MAX_ANSWER_CHARS,
     MAX_ROUNDS,
     build_questions,
+    latest_answers,
     text_for_extraction,
 )
 from app.services.intake.seed_demo import seed
 from tests.api.conftest import ScriptedAI
-from tests.db.db_factories import make_org, make_request, make_user
 from tests.api.decision_helpers import decision_of
+from tests.db.db_factories import make_org, make_request, make_user
 
 pytestmark = pytest.mark.integration
 
@@ -335,3 +336,64 @@ def test_text_for_extraction_skips_open_rounds_and_keeps_order() -> None:
     second = Clarification(round_number=2, questions=[{"field": "unit", "question": "Unit?"}])
     text = text_for_extraction("Need pens.", [second, first])
     assert text == "Need pens.\n\nFollow-up questions (round 1): How many?\nRequester's answer: 5"
+
+
+# --- D-071: the total check question and the latest answer ------------------------------------
+
+UNIT_PRICE_TEXT = "Need 3 office chairs at Rs 12,000 each from Metro Furniture, Rs 30,000 total, for the new meeting room."
+UNIT_PRICE = {"status": "PRESENT", "value": "12000", "evidence": "Rs 12,000 each"}
+
+
+def _priced_reply(**changes: object) -> str:
+    values = {**_VALUES, **changes}
+    evidence = {name: quote for name, quote in _EVIDENCE.items() if values.get(name) is not None}
+    evidence["estimated_total"] = "Rs 30,000 total"
+    return scripted_reply(values, evidence, unit_price=UNIT_PRICE)
+
+
+def test_total_mismatch_question_shows_the_amounts(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    ai.script(_priced_reply())
+    body = _submit(client, UNIT_PRICE_TEXT)
+    assert body["status"] == "NEEDS_CLARIFICATION"
+    [question] = body["clarifications"][0]["questions"]
+    assert question["question"] == (
+        "Stated total 30,000 PKR does not match 3 × 12,000 = 36,000 PKR. What is the correct total?"
+    )
+
+
+def test_latest_answer_settles_the_total_and_the_request_continues(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    ai.script(_priced_reply())
+    request_id = _submit(client, UNIT_PRICE_TEXT)["id"]
+    # The model sees "Rs 30,000" and the answer "36000" and calls the total conflicting.
+    conflicting = _priced_reply().replace(
+        '"estimated_total": {"status": "PRESENT", "value": "30000"',
+        '"estimated_total": {"status": "CONFLICTING", "value": null',
+    )
+    assert "CONFLICTING" in conflicting
+    ai.script(conflicting)
+    body = _answer(client, request_id, "36000")
+    assert body["status"] == "APPROVED"
+    assert decision_of(body)["outcome"] == "CONTINUE"
+
+
+def test_question_about_another_conflict_still_hides_the_note() -> None:
+    [question] = build_questions(["supplier_name"], {"supplier_name": "the order names A, but the invoice names B"})
+    assert question["question"] == "Your request gives different values for the supplier. Which one is correct?"
+
+
+def test_latest_answers_use_only_one_question_rounds_and_the_newest() -> None:
+    rounds = [
+        Clarification(round_number=2, questions=[{"field": "estimated_total", "question": "?"}], answer_text="40000"),
+        Clarification(round_number=1, questions=[{"field": "estimated_total", "question": "?"}], answer_text="35000"),
+        Clarification(
+            round_number=3,
+            questions=[{"field": "quantity", "question": "?"}, {"field": "unit", "question": "?"}],
+            answer_text="5 boxes",
+        ),
+        Clarification(round_number=4, questions=[{"field": "quantity", "question": "?"}]),  # not answered
+    ]
+    assert latest_answers(rounds) == {"estimated_total": "40000"}
