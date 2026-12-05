@@ -187,6 +187,18 @@ def test_waiting_for_an_answer_lists_only_the_missing_details() -> None:
     ]
 
 
+def test_a_request_that_could_not_be_read_lists_only_the_person_check() -> None:
+    # Manual test R2-1: specialist and budget reasons appeared although nothing was read.
+    rules = [
+        {"rule_id": "POL-001", "outcome": "HUMAN_REVIEW", "reason": "missing: everything"},
+        {"rule_id": "POL-003", "outcome": "HUMAN_REVIEW", "reason": "category unknown"},
+        {"rule_id": "POL-007", "outcome": "HUMAN_REVIEW", "reason": "budget unknown"},
+        {"rule_id": "POL-900", "outcome": "HUMAN_REVIEW", "reason": "extraction failed"},
+    ]
+    assert plain_reasons(rules, RequestStatus.NEEDS_VERIFICATION) == [_PLAIN[("POL-900", None)]]
+    assert len(plain_reasons(rules)) == 4  # reviewers still see every reason
+
+
 def test_a_status_without_its_rule_falls_back_to_every_reason() -> None:
     # Never an empty explanation: if the expected rule is absent, show all of them.
     rules = [{"rule_id": "POL-900", "outcome": "HUMAN_REVIEW", "reason": "x"}]

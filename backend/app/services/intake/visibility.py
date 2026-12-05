@@ -64,13 +64,18 @@ def plain_reasons(
     Only the reasons for where the request stands now (found in the demo rehearsal,
     2026-12-03): a blocked request lists only what blocked it, since nobody can approve it
     anyway; a request waiting for the requester's answer lists only the missing details,
-    because the other checks run again once the details are known.
+    because the other checks run again once the details are known; a request that could not
+    be read lists only that a person will check it.
     """
     rules = triggered_rules
     if status is RequestStatus.BLOCKED:
         rules = [rule for rule in rules if str(rule.get("outcome")) == "BLOCK"] or rules
     elif status is RequestStatus.NEEDS_CLARIFICATION:
         rules = [rule for rule in rules if rule.get("rule_id") == "POL-001"] or rules
+    elif status is RequestStatus.NEEDS_VERIFICATION:
+        # Nothing was read, so the engine treated every detail as unknown and listed checks
+        # (specialist, budget) that only confuse the requester (manual test R2-1, 2026-12-05).
+        rules = [rule for rule in rules if rule.get("rule_id") == "POL-900"] or rules
     reasons: list[str] = []
     for rule in rules:
         rule_id = str(rule.get("rule_id", ""))

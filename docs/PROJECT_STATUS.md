@@ -191,6 +191,7 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-12-05 | Haya (with Claude) | Manual test round 2 passed; finding R2-1 fixed: a request being verified shows the requester only "a person will check it" (D-067 (6)). Test pair for a price each versus a plain number (Maira's request); CI actions moved to Node 24 versions |
 | 2026-12-05 | Haya (with Claude) | CI (GitHub Actions: backend, frontend and security jobs); pre-commit hook also blocks `.env` files and API keys and checks staged Python; dependency security fixes committed (`npm audit` 15 → 0, `pip-audit` 1 → 0; closes Q-009). CI backend steps run locally without `.env` on a throwaway PostgreSQL: 870 passed |
 | 2026-12-05 | Maira, Haya (with Claude) | Merged `fix/unit-price` with the team's agreement: unit price in words (D-070), 10 % total tolerance with the higher amount for the rules and the latest answer applied by code (D-071), amount used for approval on the request page (D-072); Haya's review added D-071 (7) (a price per item given as the total answer is multiplied by code). Smoke test added (`python -m app.smoke`). 870 backend and 80 frontend tests, live run. Tag `demo-safe` marks `main` before this merge |
 | 2026-12-05 | Maira Qazi | Merged `eval/challenge-run-2` (challenge run 2: both systems after D-062/D-063, results and analysis; evaluation files only) with Haya's agreement; sections 1, 3.3, 4, 7 and 8 updated. Documentation only |
