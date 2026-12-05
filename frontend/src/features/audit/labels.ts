@@ -23,12 +23,8 @@ export function humanize(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-export function formatWhen(iso: string): string {
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime())
-    ? iso
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-}
+/** The same fixed format as the rest of the app ("5 Dec 2026, 22:25"), R3-8. */
+export { formatDate as formatWhen } from '@/features/requests'
 
 /** Recorded details as short "key: value" lines; values are data, shown as plain text. */
 export function detailLines(details: Record<string, unknown> | null | undefined): string[] {
