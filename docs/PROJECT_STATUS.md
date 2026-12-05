@@ -17,7 +17,7 @@ The team built the uncertain parts first on purpose: the policy engine, the AI e
 
 No new development datasets, weaker-model experiments or major redesigns without discussing the need first.
 
-**Where we are (2026-12-05):** steps 1 to 4 are done, and step 5 is done for Module 1: clarification, review queue and ladder, withdraw, real login, role-based display, reviewer questions, audit history, professional UI and the demo script, all merged into `main` on 2026-12-03 and rehearsed live with Groq. **Now:** FYP-I demo on 7 December (Haya: manual test rounds, clean database, slides). **Next module:** supplier sourcing, built by Maira on its own branch (`feat/sourcing-agent`) from `main`. Step 3 is now closed: challenge run 2 (both systems after D-062 and D-063) is done and recorded. Follow-up fixes from it (D-070 to D-072) are on branch `fix/unit-price`, merged after the demo. The final 50-case run stays near the end.
+**Where we are (2026-12-05):** steps 1 to 4 are done, and step 5 is done for Module 1: clarification, review queue and ladder, withdraw, real login, role-based display, reviewer questions, audit history, professional UI and the demo script, all merged into `main` on 2026-12-03 and rehearsed live with Groq. **Now:** FYP-I demo on 7 December (Haya: manual test rounds, clean database, slides). **Next module:** supplier sourcing, built by Maira on its own branch (`feat/sourcing-agent`) from `main`. Step 3 is now closed: challenge run 2 (both systems after D-062 and D-063) is done and recorded. Follow-up fixes from it (D-070 to D-072, plus D-071 (7) from Haya's review) were merged into `main` on 2026-12-05, before the demo, so the demo and the report use the final code. The final 50-case run stays near the end.
 
 **First vertical slice (target of step 4).** Reuses the existing parts:
 employee submits a request in a minimal React form → API receives it → database stores the original → Groq extraction → evidence checks → policy engine → decision, rule IDs and reasons saved → the employee opens the request and sees its status.
@@ -79,7 +79,7 @@ Each part below works and is tested **on its own**. No application workflow conn
 - **40-case challenge experiment:** System B run 1 finished on Maira's laptop on 2026-11-24, but from CH-032 Groq's free daily token limit (200,000 tokens) was reached: CH-032, 034, 036, 038 and 040 never got a model answer and ended in fail-closed `HUMAN_REVIEW` (confirmed: `LLMRateLimited` errors, 34 rate-limit waits). Its scores (84.6% decision accuracy) are therefore **not a clean estimate** and are not reported as results. Plan: run System A alone on a day with fresh allowance, then a fresh full System B run; the run folder stays on Maira's laptop as a record.
 - **50 held-out test labels:** still draft. They must be verified before the final run near the end.
 - **Supplier sourcing (next module):** Maira, on `feat/sourcing-agent` from `main`. Not merged into `main` before the 7 December demo.
-- **Follow-up fixes from challenge run 2:** branch `fix/unit-price` (D-070 unit price written as words, D-071 10 % total tolerance and latest follow-up answer wins, D-072 amount used for approval on the request page). Tested and tried live on Maira's laptop; merged into `main` after the demo with Haya's agreement.
+- ~~**Follow-up fixes from challenge run 2.**~~ Merged into `main` on 2026-12-05 with the team's agreement: D-070 unit price written as words, D-071 10 % total tolerance, higher amount for the rules and latest follow-up answer, D-071 (7) a price per item as the answer to the total question, D-072 amount used for approval on the request page. Tried live on Maira's and Haya's laptops. A later System B run uses the new prompt fingerprint `65147465`.
 - **D-037 / D-038 (schema) approval:** schema is on `main`, approval still PROPOSED.
 
 ### 3.4 Not started
@@ -103,7 +103,20 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 
 ## 5. Verified check results
 
-### 5.1 Latest (2026-12-03, Haya's laptop, after the merge and the UI refresh)
+### 5.1 Latest (2026-12-05, Haya's laptop, `main` after merging `fix/unit-price`)
+
+| Check | Result |
+|---|---|
+| `pytest` (backend/), PostgreSQL 16 running | **870 passed** |
+| `mypy app` | no issues in 79 files |
+| `check_cases --dataset challenge` | no problems |
+| Frontend `npm run typecheck`, `lint`, `format:check`, `build` | clean |
+| Frontend `npm test` | **80 passed** (11 files) |
+| `npm run gen:api` | no change: generated types match the API |
+| Smoke test (`python -m app.smoke`, backend/) | 17/17 |
+| Live run with Groq | demo scenes 1 to 9 as expected. Free text and D-070 ("Rs 4,000 each") read correctly but sent to review by POL-004, because the test database holds many earlier requests (clean before the demo). D-071 (10 × 5,100, "total 48,000"): rules used 51,000, which also made a reason for buying required (D-053). D-071 (7): "Rs 120,000 each" for 5 laptops gave a total of 600,000; the currency was asked again |
+
+### 5.2 Security scans and checks of 2026-12-03
 
 | Check | Result |
 |---|---|
@@ -118,7 +131,7 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 | `bandit -r app` (SAST) | 0 medium or high; 9 low, reviewed, all false positives |
 | SonarQube | not run (too heavy for the laptops; SonarCloud needs a public repository) |
 
-### 5.2 Earlier (2026-11-24, cloud sandbox)
+### 5.3 Earlier (2026-11-24, cloud sandbox)
 
 | Check | Result |
 |---|---|
@@ -157,7 +170,7 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 10. Both prompts say "never calculate", so a total that disagrees with item prices is not detected (challenge case CH-011).
 11. The Groq free tier is limited (check the Groq console). Runs use `--pause` and can be resumed.
 12. `PROJECT_STATUS.md` fell behind the code between 2026-11-12 and 2026-11-24 (fixed by that audit), and again between 2026-11-28 and 2026-12-03, when only the change log was kept up to date (fixed 2026-12-05). Update sections 1 to 8 too, not just the change log (D-057).
-13. **Safety finding, CH-011 (false allow, both systems): fixed in System B and the app on 2026-11-26 (D-062). Challenge run 2 showed the unit price reply was rejected instead of checked; fixed on branch `fix/unit-price` (D-070) and the tolerance becomes 10 % there (D-071).** "10 webcams at Rs 4,000 each ... total Rs 35,000": no code multiplied quantity by unit price. Now the AI quotes the unit price and code checks the total; a mismatch over 1 % goes to review with the mismatch named.
+13. **Safety finding, CH-011 (false allow, both systems): fixed in System B and the app on 2026-11-26 (D-062). Challenge run 2 showed the unit price reply was rejected instead of checked; fixed by D-070, and the tolerance is now 10 % with the higher amount used for the rules (D-071); merged 2026-12-05.** "10 webcams at Rs 4,000 each ... total Rs 35,000": no code multiplied quantity by unit price. Now the AI quotes the unit price and code checks the total; a mismatch over 10 % goes to review with the mismatch named (1 % until D-071).
 14. **Safety finding, CH-027 (false allow, System B): fixed on 2026-11-26 (D-062).** "Metro Furniture or QuickDeal Imports": an AMBIGUOUS supplier skipped the blocked-list check. Now a blocked supplier among open options goes to review; replaying B's saved answers through the fixed code changes only this case.
 15. ~~The development current user (D-058) is not authentication.~~ Replaced by real login on 2026-12-01 (D-011). Remaining limits: no password reset by email, no MFA, no per-IP rate limit (someone who knows an email can pause that account for 15 minutes).
 16. The app's fake AI (default) only knows the 30 dev case texts; any other text fails closed to `HUMAN_REVIEW` (POL-900). Use `EXTRACTION_MODE=live` to try your own text, which spends Groq tokens.
@@ -166,17 +179,20 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 19. Tried in a real browser on 2026-11-26 (Maira's laptop): submit, approval and the review screens worked. Found and fixed: unreadable requests were shown as "needs more details"; repeated rule IDs.
 20. **CH-032 (invoice or payment company): fixed on 2026-11-26 (D-063, closes Q-010); needs live confirmation.** A different company to invoice or be paid now makes the supplier CONFLICTING → `HUMAN_REVIEW` with both names, also on low amounts (tested at Rs 9,000). A different delivery recipient alone is normal.
 21. **CH-005 (amount in words): fixed (D-063), code only.** **CH-016 (supplier correction read as a conflict): shared field rule updated (D-063); needs live confirmation, because it depends on the model's reading.** Still minor and documented: small field slips (unit, purpose read as location, long item text).
+22. **POL-004 (split purchase) adds earlier requests by their stated total**, not the higher calculated amount of D-071, so the combined total can be up to 10 % low. Minor; fix after the demo.
+23. **Answers are read by code (D-071 (5) and (7)) only for one-question rounds and the total-plus-currency round.** Other rounds with several questions are still read by the AI.
 
 ## 8. Next milestone
 
 **FYP-I demo, 7 December 2026:** Module 1 as in `docs/DEMO_SCRIPT.md`. Before it: manual test rounds, commit the dependency fixes from section 5.1, clean demo database, slides.
 
-**After the demo, in order:** (1) supplier sourcing (Maira, `feat/sourcing-agent`; merged into `main` only after the team agrees); (2) merge `fix/unit-price` (D-070 to D-072) with Haya's agreement; (3) README and a fresh setup on another laptop (Ghina); (4) CI with the backend and frontend checks plus `pip-audit`, `npm audit` and `bandit`; (5) report, SRS and SDS. Proposed, not decided: growing the final test set beyond 50 cases (discuss its cost first).
+**After the demo, in order:** (1) supplier sourcing (Maira, `feat/sourcing-agent`; merged into `main` only after the team agrees); (2) ~~merge `fix/unit-price`~~ done 2026-12-05; `feat/sourcing-agent` merges `main` first, because D-071 can raise `request.approved_amount`; (3) README and a fresh setup on another laptop (Ghina); (4) CI with the backend and frontend checks plus `pip-audit`, `npm audit` and `bandit`; (5) report, SRS and SDS. Proposed, not decided: growing the final test set beyond 50 cases (discuss its cost first).
 
 ## 9. Change log (newest first; one line per merged task)
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-12-05 | Maira, Haya (with Claude) | Merged `fix/unit-price` with the team's agreement: unit price in words (D-070), 10 % total tolerance with the higher amount for the rules and the latest answer applied by code (D-071), amount used for approval on the request page (D-072); Haya's review added D-071 (7) (a price per item given as the total answer is multiplied by code). Smoke test added (`python -m app.smoke`). 870 backend and 80 frontend tests, live run. Tag `demo-safe` marks `main` before this merge |
 | 2026-12-05 | Maira Qazi | Merged `eval/challenge-run-2` (challenge run 2: both systems after D-062/D-063, results and analysis; evaluation files only) with Haya's agreement; sections 1, 3.3, 4, 7 and 8 updated. Documentation only |
 | 2026-12-05 | Haya (with Claude) | Refreshed sections 1 to 8 to match the merged code: Module 1 works end to end, milestones 6 and 7 done, latest checks and security scans (`npm audit`, `pip-audit`, `bandit`; Q-009), next steps. Documentation only |
 | 2026-12-03 | Haya (with Claude) | Brand theme, navy sidebar, split sign-in page, two-column request page. Frontend only; checks run |
