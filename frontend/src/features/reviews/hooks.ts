@@ -17,6 +17,9 @@ export function useReviewQueue(enabled = true) {
     queryKey: reviewKeys.queue,
     queryFn: getReviewQueue,
     enabled,
+    // Requests come back after a requester answers; keep an open queue current (R3-11).
+    // Paused while the tab is hidden (React Query's default).
+    refetchInterval: 30_000,
   })
 }
 
