@@ -186,3 +186,36 @@ describe('Withdraw', () => {
     expect(screen.queryByRole('button', { name: 'Withdraw request' })).not.toBeInTheDocument()
   })
 })
+
+describe('Rounds and reviewer questions (D-068 (2))', () => {
+  it("labels a reviewer's question apart from the system's rounds", async () => {
+    const base = aRequest()
+    const request = aRequest({
+      clarifications: [
+        { ...base.clarifications[0], answer: 'Rs 30,000', answered_at: '2026-11-24T10:05:00Z' },
+        {
+          round_number: 2,
+          questions: [
+            {
+              field: 'reviewer_question',
+              question: 'Is there a quotation?',
+              asked_by: 'Demo Manager',
+            },
+          ],
+          answer: null,
+          asked_at: '2026-11-24T11:00:00Z',
+          answered_at: null,
+        },
+      ],
+    })
+    server.use(http.get(`${API}/${request.id}`, () => HttpResponse.json(request)))
+    renderAt(`/requests/${request.id}`)
+
+    expect(await screen.findByText(/Round 1 of 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Question from a reviewer/)).toBeInTheDocument()
+    expect(screen.queryByText(/Round 2 of 2/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Your answer is checked again and goes back to the reviewer.'),
+    ).toBeInTheDocument()
+  })
+})

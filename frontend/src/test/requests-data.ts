@@ -38,6 +38,8 @@ export function aRequest(changes: Partial<RequestDetail> = {}): RequestDetail {
       },
     ],
     max_clarification_rounds: 2,
+    max_reviewer_questions: 3,
+    needed_by_date: null,
     approvals: [],
     can_withdraw: true,
     ...changes,

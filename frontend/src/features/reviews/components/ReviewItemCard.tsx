@@ -5,7 +5,13 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { roleLabel } from '@/features/auth'
-import { fieldName, formatDate, groupRules } from '@/features/requests'
+import {
+  PRIORITY_TEXT,
+  fieldName,
+  formatDate,
+  formatNeededBy,
+  groupRules,
+} from '@/features/requests'
 import type { ReviewItem } from '../api'
 import { useAskForMoreDetails, useDecideReview } from '../hooks'
 
@@ -46,7 +52,7 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
           {formatDate(item.submitted_at)}
         </span>
         <span className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
-          Needs: {roleLabel(item.required_role)}
+          Needs: {roleLabel(item.required_role)} (or a higher role)
         </span>
       </div>
       <p className="rounded-lg bg-muted p-4 leading-relaxed break-words whitespace-pre-wrap">
@@ -61,6 +67,14 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
         <dd>{amount ?? 'Not given'}</dd>
         <dt className="text-muted-foreground">{fieldName('supplier_name')}</dt>
         <dd>{item.supplier_name ?? 'Not given'}</dd>
+        {item.proposed_priority && (
+          <>
+            <dt className="text-muted-foreground">Priority</dt>
+            <dd>{PRIORITY_TEXT[item.proposed_priority]}</dd>
+          </>
+        )}
+        <dt className="text-muted-foreground">{fieldName('delivery_deadline')}</dt>
+        <dd>{item.needed_by_date ? formatNeededBy(item.needed_by_date) : 'Not given'}</dd>
       </dl>
       {item.triggered_rules.length > 0 && (
         <ul className="list-disc pl-6 text-sm">
@@ -112,9 +126,19 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
             <Button variant="outline" onClick={() => open('rejecting')}>
               Reject
             </Button>
-            <Button variant="outline" onClick={() => open('asking')}>
+            <Button
+              variant="outline"
+              disabled={item.reviewer_questions_left === 0}
+              onClick={() => open('asking')}
+            >
               Ask for more details
             </Button>
+            {item.reviewer_questions_left === 0 && (
+              // Known before typing a question, not after (R3-4); the server checks again.
+              <p className="basis-full text-sm text-muted-foreground">
+                Reviewers already asked the most questions allowed. Approve or reject it.
+              </p>
+            )}
           </>
         )}
         {mode === 'rejecting' && (

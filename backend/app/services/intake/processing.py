@@ -138,7 +138,8 @@ def _process(db: Session, request: ProcurementRequest, llm: IntakeLLM) -> None:
     request.extraction_status = extraction.status
     request.missing_fields = list(extraction.missing_fields)
     nothing_read = _nothing_read(extraction)
-    can_ask = request.clarification_round < clarification.MAX_ROUNDS
+    # Only the system's own rounds count; reviewers' questions have their own limit (D-068).
+    can_ask = clarification.system_rounds_used(rounds) < clarification.MAX_ROUNDS
     # Recorded before the decision events, so the audit trail reads in the order things
     # happened: the request was read, then the rules were checked (D-069).
     _audit(

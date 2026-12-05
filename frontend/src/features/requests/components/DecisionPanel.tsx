@@ -6,6 +6,7 @@ import {
   STATUS_TEXT,
   fieldName,
   formatDate,
+  formatNeededBy,
   groupRules,
   nothingRead,
 } from '../labels'
@@ -27,11 +28,13 @@ export function DecisionPanel({ request }: DecisionPanelProps) {
       </h2>
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge status={request.status} />
-        {decision && <PolicyOutcomeBadge outcome={decision.outcome} />}
       </div>
       <p>{status.next}</p>
       {request.proposed_priority && (
         <p className="text-sm">Priority: {PRIORITY_TEXT[request.proposed_priority]}</p>
+      )}
+      {request.needed_by_date && (
+        <p className="text-sm">Needed by: {formatNeededBy(request.needed_by_date)}</p>
       )}
       {request.reasons.length > 0 && (
         <div>
@@ -51,6 +54,10 @@ export function DecisionPanel({ request }: DecisionPanelProps) {
       {decision && (
         <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3">
           <h3 className="font-medium">Policy check (reviewers only)</h3>
+          {/* The engine's result, kept apart from the request's status above (R3-7). */}
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            Policy decision: <PolicyOutcomeBadge outcome={decision.outcome} />
+          </p>
           {decision.triggered_rules.length > 0 ? (
             <ul className="list-disc pl-6">
               {groupRules(decision.triggered_rules).map((group) => (

@@ -540,6 +540,13 @@ export interface components {
              */
             max_clarification_rounds: number;
             /**
+             * Max Reviewer Questions
+             * @default 3
+             */
+            max_reviewer_questions: number;
+            /** Needed By Date */
+            needed_by_date?: string | null;
+            /**
              * Approvals
              * @default []
              */
@@ -641,8 +648,13 @@ export interface components {
             supplier_name: string | null;
             /** Triggered Rules */
             triggered_rules: components["schemas"]["RuleRead"][];
+            proposed_priority: components["schemas"]["Priority"] | null;
+            /** Needed By Date */
+            needed_by_date: string | null;
             /** Approve Blocked Reason */
             approve_blocked_reason: string | null;
+            /** Reviewer Questions Left */
+            reviewer_questions_left: number;
         };
         /** ReviewQueue */
         ReviewQueue: {

@@ -29,6 +29,9 @@ MAX_ROUNDS = 2
 
 # The "field" of a question a reviewer wrote (D-068), so screens can show who asked it.
 REVIEWER_QUESTION_FIELD = "reviewer_question"
+# Reviewers' own questions have a separate limit from the system's rounds (D-068 (2)):
+# a reviewer can always ask before deciding, even after the system used its rounds.
+MAX_REVIEWER_QUESTIONS = 3
 
 # One answer is short: it fills in a few details. Together with the original message
 # (at most max_message_chars) the text sent to the AI stays bounded.
@@ -122,6 +125,20 @@ def latest_answers(rounds: list[Clarification]) -> dict[str, str]:
         elif sorted(f for f in fields if isinstance(f, str)) == ["currency", "estimated_total"] and len(fields) == 2:
             answers["estimated_total"] = round_.answer_text
     return answers
+
+
+def is_reviewer_round(round_: Clarification) -> bool:
+    return any(question.get("field") == REVIEWER_QUESTION_FIELD for question in round_.questions)
+
+
+def system_rounds_used(rounds: list[Clarification]) -> int:
+    """Rounds the system asked about missing details; the limit is MAX_ROUNDS."""
+    return sum(1 for round_ in rounds if not is_reviewer_round(round_))
+
+
+def reviewer_questions_used(rounds: list[Clarification]) -> int:
+    """Questions reviewers asked (D-068); the limit is MAX_REVIEWER_QUESTIONS."""
+    return sum(1 for round_ in rounds if is_reviewer_round(round_))
 
 
 def rounds_of(db: Session, request: ProcurementRequest) -> list[Clarification]:

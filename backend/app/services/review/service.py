@@ -38,7 +38,12 @@ from app.models.enums import ActorType, ApprovalDecision, RequestStatus
 from app.policy import Checkpoint, PolicyInput, PolicyOutcome, evaluate
 from app.services.intake import company_facts
 
-from app.services.intake.clarification import MAX_ROUNDS, REVIEWER_QUESTION_FIELD
+from app.services.intake.clarification import (
+    MAX_REVIEWER_QUESTIONS,
+    REVIEWER_QUESTION_FIELD,
+    reviewer_questions_used,
+    rounds_of,
+)
 
 from .roles import roles_user_can_decide
 
@@ -88,6 +93,7 @@ class QueueItem:
     request: ProcurementRequest
     evaluation: PolicyEvaluation
     requester: User
+    reviewer_questions_left: int = MAX_REVIEWER_QUESTIONS
 
 
 def queue_for(db: Session, user: User) -> list[QueueItem]:
@@ -115,7 +121,11 @@ def queue_for(db: Session, user: User) -> list[QueueItem]:
     ).all()
     items = [QueueItem(*row) for row in rows]
     # Only the request's current review: an older one is replaced when it is evaluated again.
-    return [item for item in items if _is_current(db, item.request, item.evaluation)]
+    current = [item for item in items if _is_current(db, item.request, item.evaluation)]
+    for item in current:  # a UX hint; request_more_details checks again
+        used = reviewer_questions_used(rounds_of(db, item.request))
+        item.reviewer_questions_left = max(0, MAX_REVIEWER_QUESTIONS - used)
+    return current
 
 
 def _latest_intake(db: Session, request: ProcurementRequest) -> PolicyEvaluation | None:
@@ -322,9 +332,10 @@ def request_more_details(
     question = question.strip()
     checked = _check_reviewer_action(db, user, approval_id, "MORE_DETAILS_REQUESTED")
     request = checked.request
-    if request.clarification_round >= MAX_ROUNDS:
+    if reviewer_questions_used(rounds_of(db, request)) >= MAX_REVIEWER_QUESTIONS:
         raise Conflict(
-            f"This request already had {MAX_ROUNDS} rounds of questions. Approve or reject it."
+            f"Reviewers already asked {MAX_REVIEWER_QUESTIONS} questions on this request. "
+            "Approve or reject it."
         )
     request.clarification_round += 1
     db.add(

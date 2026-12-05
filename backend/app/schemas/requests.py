@@ -4,7 +4,7 @@ All text in these responses (the message, extracted values, rule reasons) is dat
 frontend shows it as plain text, never as HTML.
 """
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -21,7 +21,11 @@ from app.models import (
 )
 from app.models.enums import ExtractionStatus, PolicyOutcome, Priority, RequestStatus
 from app.services.extraction.schemas import EXTRACTED_FIELDS
-from app.services.intake.clarification import MAX_ANSWER_CHARS, MAX_ROUNDS
+from app.services.intake.clarification import (
+    MAX_ANSWER_CHARS,
+    MAX_REVIEWER_QUESTIONS,
+    MAX_ROUNDS,
+)
 from app.services.intake.visibility import plain_reasons
 from app.services.intake.withdraw import WITHDRAWABLE
 
@@ -215,7 +219,10 @@ class RequestDetail(RequestSummary):
     # Every clarification round, oldest first; the last one is open while status is
     # NEEDS_CLARIFICATION and its answer is null.
     clarifications: list[ClarificationRead] = []
-    max_clarification_rounds: int = MAX_ROUNDS
+    max_clarification_rounds: int = MAX_ROUNDS  # the system's own rounds only (D-068 (2))
+    max_reviewer_questions: int = MAX_REVIEWER_QUESTIONS
+    # The deadline read from the request as a date ("by Friday" -> that Friday), R3-5.
+    needed_by_date: date | None = None
     # Human reviews of this request (D-065), oldest first.
     approvals: list[ApprovalRead] = []
     # UX hint for the Withdraw button; the server checks again (D-066).
@@ -237,6 +244,7 @@ class RequestDetail(RequestSummary):
             **summary.model_dump(),
             extraction_status=request.extraction_status,
             missing_fields=list(request.missing_fields or []),
+            needed_by_date=request.needed_by_date,
             fields=_fields(extraction),
             amount_for_approval=_amount_for_approval(extraction),
             full_details=full_details,

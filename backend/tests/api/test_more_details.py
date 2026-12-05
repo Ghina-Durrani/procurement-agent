@@ -1,12 +1,14 @@
 """A reviewer asks the requester for more details instead of deciding (D-068)."""
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AuditEvent, ProcurementRequest, User
+from app.models import AuditEvent, Clarification, ProcurementRequest, User
+from app.services.intake.clarification import MAX_REVIEWER_QUESTIONS, REVIEWER_QUESTION_FIELD
 from tests.api.conftest import ScriptedAI
 from tests.api.test_reviews import (
     MANAGER,
@@ -85,17 +87,49 @@ def test_the_answer_runs_the_checks_again_and_opens_a_new_review(
     assert detail(client, request_id)["status"] == "APPROVED"
 
 
-def test_no_more_than_two_rounds_in_total(
+def test_a_reviewer_can_ask_after_the_system_used_its_rounds(
+    client: TestClient, ai: ScriptedAI, employee: User, session: Session
+) -> None:
+    # Manual test R3-6 (2026-12-05): the system's two rounds no longer use up the reviewer's.
+    request_id = submit(client, ai, MANAGER_LEVEL)["id"]
+    approval_id = item_for(client, MANAGER, request_id)["approval_id"]
+    request = session.get_one(ProcurementRequest, uuid.UUID(request_id))
+    for number in (1, 2):
+        session.add(_round(request, number, "estimated_total"))
+    request.clarification_round = 2
+    session.flush()
+    assert ask(client, MANAGER, approval_id).status_code == 200
+    assert detail(client, request_id)["status"] == "NEEDS_CLARIFICATION"
+
+
+def test_no_more_than_three_reviewer_questions(
     client: TestClient, ai: ScriptedAI, employee: User, session: Session
 ) -> None:
     request_id = submit(client, ai, MANAGER_LEVEL)["id"]
-    approval_id = item_for(client, MANAGER, request_id)["approval_id"]
-    session.get_one(ProcurementRequest, uuid.UUID(request_id)).clarification_round = 2
+    item = item_for(client, MANAGER, request_id)
+    assert item["reviewer_questions_left"] == MAX_REVIEWER_QUESTIONS
+    assert "needed_by_date" in item and "proposed_priority" in item  # R3-5
+    request = session.get_one(ProcurementRequest, uuid.UUID(request_id))
+    for number in range(1, MAX_REVIEWER_QUESTIONS + 1):
+        session.add(_round(request, number, REVIEWER_QUESTION_FIELD))
+    request.clarification_round = MAX_REVIEWER_QUESTIONS
     session.flush()
-    response = ask(client, MANAGER, approval_id)
+    assert item_for(client, MANAGER, request_id)["reviewer_questions_left"] == 0
+    response = ask(client, MANAGER, item["approval_id"])
     assert response.status_code == 409
-    assert "2 rounds" in response.json()["message"]
+    assert "3 questions" in response.json()["message"]
     assert detail(client, request_id)["status"] == "AWAITING_APPROVAL"
+
+
+def _round(request: ProcurementRequest, number: int, field: str) -> Clarification:
+    return Clarification(
+        organization_id=request.organization_id,
+        request_id=request.id,
+        round_number=number,
+        questions=[{"field": field, "question": "?"}],
+        answer_text="answered",
+        answered_at=datetime.now(UTC),
+    )
 
 
 @pytest.mark.parametrize(

@@ -30,7 +30,10 @@ function anItem(changes: Partial<ReviewItem> = {}): ReviewItem {
         required_approver_role: 'MANAGER',
       },
     ],
+    proposed_priority: 'NORMAL',
+    needed_by_date: null,
     approve_blocked_reason: null,
+    reviewer_questions_left: 3,
     ...changes,
   }
 }
@@ -48,7 +51,7 @@ describe('Review queue', () => {
     renderAt('/reviews')
 
     const card = await screen.findByRole('article', { name: 'Review for Demo Employee' })
-    expect(within(card).getByText('Needs: Manager')).toBeInTheDocument()
+    expect(within(card).getByText('Needs: Manager (or a higher role)')).toBeInTheDocument()
     expect(within(card).getByText('80000.00 PKR')).toBeInTheDocument()
     expect(within(card).getByText('POL-002')).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: 'Approve' }))
@@ -184,5 +187,62 @@ describe('Review queue', () => {
     const { container } = renderAt('/reviews')
     expect(await screen.findByText(message)).toBeInTheDocument()
     expect(container.querySelector('img')).toBeNull()
+  })
+})
+
+describe('Review card details (R3-4, R3-5)', () => {
+  it('shows when it is needed and stops a question past the limit', async () => {
+    server.use(
+      http.get(REVIEWS, () =>
+        HttpResponse.json({
+          items: [
+            anItem({
+              proposed_priority: 'HIGH_PRIORITY',
+              needed_by_date: '2099-01-01',
+              reviewer_questions_left: 0,
+            }),
+          ],
+        }),
+      ),
+    )
+    renderAt('/reviews')
+
+    const card = await screen.findByRole('article', { name: 'Review for Demo Employee' })
+    expect(within(card).getByText('High priority')).toBeInTheDocument()
+    expect(within(card).getByText(/Thu, 1 Jan 2099/)).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Ask for more details' })).toBeDisabled()
+    expect(within(card).getByText(/already asked the most questions allowed/)).toBeInTheDocument()
+  })
+})
+
+describe('Queue grouped by role (R3-10)', () => {
+  it("puts the reviewer's own role first and lower levels apart", async () => {
+    server.use(
+      http.get('http://127.0.0.1:8000/api/v1/me', () =>
+        HttpResponse.json({
+          email: 'demo.senior.manager@example.test',
+          full_name: 'Demo Senior Manager',
+          role: 'SENIOR_MANAGER',
+          can_review: true,
+          can_audit: true,
+        }),
+      ),
+      http.get(REVIEWS, () =>
+        HttpResponse.json({
+          items: [
+            anItem({ approval_id: 'a1', required_role: 'MANAGER' }),
+            anItem({ approval_id: 'a2', required_role: 'SENIOR_MANAGER', requester_name: 'Ali' }),
+          ],
+        }),
+      ),
+    )
+    renderAt('/reviews')
+
+    const mine = await screen.findByRole('region', { name: /Assigned to you/ })
+    expect(within(mine).getByRole('article', { name: 'Review for Ali' })).toBeInTheDocument()
+    const lower = screen.getByRole('region', { name: 'Lower levels you can also decide' })
+    expect(
+      within(lower).getByRole('article', { name: 'Review for Demo Employee' }),
+    ).toBeInTheDocument()
   })
 })

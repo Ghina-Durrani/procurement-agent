@@ -20,33 +20,46 @@ export function ClarificationPanel({ request }: ClarificationPanelProps) {
   const rounds = request.clarifications
   const last = rounds[rounds.length - 1]
   const open = request.status === 'NEEDS_CLARIFICATION' && last && last.answer === null
+  // The system's rounds and reviewers' questions have separate limits (D-068 (2)).
+  let systemRound = 0
+  const labels = rounds.map((round) =>
+    isReviewerRound(round)
+      ? 'Question from a reviewer'
+      : `Round ${++systemRound} of ${request.max_clarification_rounds}`,
+  )
   return (
     <section aria-labelledby="clarification-heading" className="flex flex-col gap-3">
       <h2 id="clarification-heading" className="text-lg font-semibold">
         Follow-up questions
       </h2>
-      {rounds.map((round) => (
-        <RoundView
-          key={round.round_number}
-          round={round}
-          total={request.max_clarification_rounds}
-        />
+      {rounds.map((round, index) => (
+        <RoundView key={round.round_number} round={round} label={labels[index] ?? ''} />
       ))}
       {open && (
         <AnswerForm
           requestId={request.id}
-          isLastRound={last.round_number >= request.max_clarification_rounds}
+          hint={
+            isReviewerRound(last)
+              ? 'Your answer is checked again and goes back to the reviewer.'
+              : systemRound >= request.max_clarification_rounds
+                ? 'This is the last round. If details are still missing, a person will review the request.'
+                : 'Your request will be checked again with your answer.'
+          }
         />
       )}
     </section>
   )
 }
 
-function RoundView({ round, total }: { round: ClarificationRound; total: number }) {
+function isReviewerRound(round: ClarificationRound): boolean {
+  return round.questions.some((q) => q.field === 'reviewer_question')
+}
+
+function RoundView({ round, label }: { round: ClarificationRound; label: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
       <p className="text-sm text-muted-foreground">
-        Round {round.round_number} of {total} · asked {formatDate(round.asked_at)}
+        {label} · asked {formatDate(round.asked_at)}
       </p>
       <ul className="list-disc pl-5">
         {round.questions.map((q) => (
@@ -69,7 +82,7 @@ function RoundView({ round, total }: { round: ClarificationRound; total: number 
   )
 }
 
-function AnswerForm({ requestId, isLastRound }: { requestId: string; isLastRound: boolean }) {
+function AnswerForm({ requestId, hint }: { requestId: string; hint: string }) {
   const answer = useAnswerClarification(requestId)
   const form = useForm<AnswerFormValues>({
     resolver: zodResolver(answerFormSchema),
@@ -105,9 +118,7 @@ function AnswerForm({ requestId, isLastRound }: { requestId: string; isLastRound
         {...form.register('answer')}
       />
       <p id="answer-hint" className="text-xs text-muted-foreground">
-        {isLastRound
-          ? 'This is the last round. If details are still missing, a person will review the request.'
-          : 'Your request will be checked again with your answer.'}
+        {hint}
       </p>
       {fieldError && (
         <p id="answer-error" className="text-sm text-destructive">

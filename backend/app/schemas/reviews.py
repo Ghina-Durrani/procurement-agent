@@ -1,11 +1,11 @@
 """API shapes for the review queue (D-065). All request text is data, shown as plain text."""
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
-from app.models.enums import RequestStatus
+from app.models.enums import Priority, RequestStatus
 from app.schemas.requests import RuleRead, _utc
 from app.services.review.service import MAX_REVIEWER_QUESTION_CHARS, QueueItem, approve_refusal
 
@@ -61,8 +61,12 @@ class ReviewItem(BaseModel):
     currency: str | None
     supplier_name: str | None
     triggered_rules: list[RuleRead]
+    # When it is needed and how urgent, so the reviewer can weigh it (manual test R3-5).
+    proposed_priority: Priority | None
+    needed_by_date: date | None
     # UX hints only; the server checks everything again when a decision is sent.
     approve_blocked_reason: str | None
+    reviewer_questions_left: int
 
     @field_serializer("submitted_at")
     def _submitted_at(self, value: datetime) -> str:
@@ -85,7 +89,10 @@ class ReviewItem(BaseModel):
             currency=request.currency,
             supplier_name=request.supplier_name,
             triggered_rules=[RuleRead.model_validate(rule) for rule in item.evaluation.triggered_rules],
+            proposed_priority=request.proposed_priority,
+            needed_by_date=request.needed_by_date,
             approve_blocked_reason=approve_refusal(request, item.evaluation),
+            reviewer_questions_left=item.reviewer_questions_left,
         )
 
 

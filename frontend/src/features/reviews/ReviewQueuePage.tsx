@@ -1,11 +1,20 @@
 import { PageHeader } from '@/components/domain/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
+import { roleLabel, useMe } from '@/features/auth'
+import type { ReviewItem } from './api'
 import { ReviewItemCard } from './components/ReviewItemCard'
 import { useReviewQueue } from './hooks'
 
 /** Requests waiting for a decision that the current user's role may make (D-065). */
 export function ReviewQueuePage() {
   const queue = useReviewQueue()
+  const me = useMe()
+  const role = me.data?.role.toUpperCase() ?? ''
+  const items = queue.data?.items ?? []
+  // Items for the reviewer's own role first; a higher role also sees lower levels (the
+  // ladder, D-065), shown apart so the reviewer's own work is easy to find (R3-10).
+  const mine = items.filter((item) => item.required_role.toUpperCase() === role)
+  const lower = items.filter((item) => item.required_role.toUpperCase() !== role)
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -27,8 +36,49 @@ export function ReviewQueuePage() {
           Nothing is waiting for your review.
         </p>
       )}
-      {queue.isSuccess &&
-        queue.data.items.map((item) => <ReviewItemCard key={item.approval_id} item={item} />)}
+      {queue.isSuccess && items.length > 0 && (
+        <>
+          <QueueSection
+            title={`Assigned to you${role ? ` (${roleLabel(role)})` : ''}`}
+            empty="Nothing for your role right now."
+            items={mine}
+          />
+          {lower.length > 0 && (
+            <QueueSection
+              title="Lower levels you can also decide"
+              description="These need a lower role. As a higher role you may decide them too."
+              items={lower}
+            />
+          )}
+        </>
+      )}
     </div>
+  )
+}
+
+function QueueSection({
+  title,
+  description,
+  empty,
+  items,
+}: {
+  title: string
+  description?: string
+  empty?: string
+  items: ReviewItem[]
+}) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">
+          {title} <span className="text-muted-foreground">· {items.length}</span>
+        </h2>
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {items.length === 0 && empty && <p className="text-sm text-muted-foreground">{empty}</p>}
+      {items.map((item) => (
+        <ReviewItemCard key={item.approval_id} item={item} />
+      ))}
+    </section>
   )
 }
