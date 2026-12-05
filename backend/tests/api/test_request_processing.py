@@ -330,3 +330,16 @@ def test_app_reviews_a_total_that_does_not_match_the_unit_price(
     assert body["status"] == "NEEDS_CLARIFICATION"
     reason = next(r["reason"] for r in decision_of(body)["triggered_rules"] if r["rule_id"] == "POL-001")
     assert "30,000 PKR does not match 3 × 12,000 = 36,000 PKR" in reason
+
+
+def test_app_reads_a_unit_price_written_as_words(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    # Live test 2026-12-05: a written unit price used to reject the whole reply ("Being verified").
+    text = "Need 3 office chairs at Rs 12,000 each from Metro Furniture, Rs 30,000 total, for the new meeting room."
+    price = {"status": "PRESENT", "value": "Rs 12,000 each", "evidence": "Rs 12,000 each"}
+    ai.script(scripted_reply(*_chair_parts(), unit_price=price))
+    body = _submit(client, text)
+    assert body["status"] == "NEEDS_CLARIFICATION"
+    reason = next(r["reason"] for r in decision_of(body)["triggered_rules"] if r["rule_id"] == "POL-001")
+    assert "3 × 12,000 = 36,000" in reason

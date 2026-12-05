@@ -172,11 +172,11 @@ def _check(
     if category_note:
         notes.append(category_note)
 
-    unit_price, price_note = _check_unit_price(parsed, text)
+    unit_price, price_note, price_unreadable = _check_unit_price(parsed, text)
     if price_note:
         notes.append(price_note)
     conflicts: dict[str, str] = {}
-    mismatch = _check_total(fields, unit_price)
+    mismatch = _check_total(fields, unit_price, unreadable=price_unreadable)
     if mismatch:
         conflicts["estimated_total"] = mismatch
         notes.append(f"estimated_total: {mismatch}; sent for checking.")
@@ -221,26 +221,63 @@ _MONEY_FIELDS = ("estimated_total", "unit_price")
 TOTAL_TOLERANCE = Decimal("0.01")
 
 
-def _check_unit_price(parsed: LLMReply, text: str) -> tuple[Decimal | None, str | None]:
-    """The unit price only counts with a real quote containing the same number."""
+def _check_unit_price(parsed: LLMReply, text: str) -> tuple[Decimal | None, str | None, bool]:
+    """Returns (unit price, note, unreadable). The price only counts with a real quote.
+
+    A price the model wrote as words ("Rs 4,000 each") is read only when it holds exactly one
+    amount; that amount is then checked against the quote like any number. Words holding no
+    clear amount mark the price unreadable, but only when the quote is real request text, so a
+    made-up quote changes nothing.
+    """
     reported = parsed.unit_price
-    if reported.status is not PRESENT or reported.value is None:
-        return None, None
-    problem = _verify("unit_price", reported.value, reported.evidence, text)
+    if reported.status is not PRESENT:
+        return None, None, False
+    value = reported.value
+    if value is None and reported.written:
+        value = _one_amount(reported.written)
+        if value is None:
+            quote = reported.evidence or ""
+            if quote.strip() and _contains(text, quote):
+                return None, "unit_price: could not be read as one amount.", True
+            return None, "unit_price: could not be read and is not backed by the request; ignored.", False
+    if value is None:
+        return None, None, False
+    problem = _verify("unit_price", value, reported.evidence, text)
     if problem is not None:
-        return None, problem[0]
-    return reported.value, None
+        return None, problem[0], False
+    return value, None, False
 
 
-def _check_total(fields: dict[str, ExtractedField], unit_price: Decimal | None) -> str | None:
+def _one_amount(words: str) -> Decimal | None:
+    """The single amount in words such as "Rs 4,000 each" or "4k per unit", else None."""
+    amounts: set[Decimal] = set(_word_numbers(words))
+    for number, suffix in _NUMBER.findall(words):
+        try:
+            base = Decimal(number.replace(",", ""))
+        except InvalidOperation:
+            return None
+        amounts.add(base * _MULTIPLIER[suffix.casefold()] if suffix else base)
+    return amounts.pop() if len(amounts) == 1 else None
+
+
+def _check_total(
+    fields: dict[str, ExtractedField], unit_price: Decimal | None, *, unreadable: bool = False
+) -> str | None:
     """Finding 13: code, not the model, multiplies quantity by unit price.
 
     When quantity, unit price and stated total are all backed by the request and the total
     clearly disagrees, the total becomes CONFLICTING (POL-001 sends it to a person) and the
-    explanation is returned. Any of the three missing means no check: nothing is guessed.
+    explanation is returned. A unit price the request gives but that could not be read also
+    makes the total CONFLICTING: it cannot be checked, so fail closed. Quantity or total
+    missing means no check: nothing is guessed.
     """
     quantity, total = fields["quantity"], fields["estimated_total"]
-    if unit_price is None or quantity.status is not PRESENT or total.status is not PRESENT:
+    if quantity.status is not PRESENT or total.status is not PRESENT:
+        return None
+    if unreadable:
+        fields["estimated_total"] = ExtractedField(status=FieldStatus.CONFLICTING, evidence=total.evidence)
+        return "the request gives a unit price that could not be read, so the stated total cannot be checked"
+    if unit_price is None:
         return None
     if not isinstance(quantity.value, int) or not isinstance(total.value, Decimal):
         return None

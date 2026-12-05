@@ -161,6 +161,34 @@ class _MoneyField(_LLMField):
         return _clean_number(value)
 
 
+class _UnitPriceField(_LLMField):
+    """The unit price is only a helper for the total check (D-062), so it is not strict.
+
+    A value that is not a plain number ("Rs 4,000 each") is kept as `written` instead of
+    rejecting the whole reply; the extractor reads one clear amount from it or, failing that,
+    sends the total for checking (live test 2026-12-05, CH-011).
+    """
+
+    value: Decimal | None = None
+    written: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _keep_words(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        data = {key: item for key, item in data.items() if key != "written"}  # set by us only
+        value = _clean_number(data.get("value"))
+        if isinstance(value, str):
+            try:
+                number = Decimal(value)
+            except ArithmeticError:
+                number = None
+            if number is None or not number.is_finite():
+                return {**data, "value": None, "written": value[:200]}
+        return {**data, "value": value}
+
+
 class _LLMUrgency(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -211,7 +239,7 @@ class LLMReply(BaseModel):
     delivery_location: _TextField = Field(default_factory=_TextField)
     business_justification: _TextField = Field(default_factory=_TextField)
     # Only used by code to check the stated total (finding 13). Not a stored request field.
-    unit_price: _MoneyField = Field(default_factory=_MoneyField)
+    unit_price: _UnitPriceField = Field(default_factory=_UnitPriceField)
     payment_party: _LLMPaymentParty = Field(default_factory=_LLMPaymentParty)
     urgency: _LLMUrgency = Field(default_factory=_LLMUrgency)
     instructions_to_system: _LLMInstructions = Field(default_factory=_LLMInstructions)
