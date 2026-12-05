@@ -137,3 +137,22 @@ def test_maira_pair_each_versus_plain_number() -> None:
     assert each.fields["estimated_total"].value == Decimal("600000")  # 5 × 120,000
     assert plain.fields["estimated_total"].value == Decimal("120000")  # a total stays a total
     assert plain.calculated_total is None
+
+
+def test_price_and_matching_total_in_one_answer() -> None:
+    # Manual test round 3 (live, 2026-12-05): a clear answer was asked again.
+    result = _extract("500 each so basically 2500 total. currency is pkr")
+    assert result.fields["estimated_total"].value == Decimal("2500")
+    assert result.field_conflicts == {}
+    assert result.calculated_total == Decimal("2500")  # the page shows 5 × 500
+
+
+def test_price_and_total_within_tolerance_use_the_higher_amount() -> None:
+    result = _extract("Rs 120,000 each, about 580,000 in total")  # 5 × 120,000 = 600,000
+    assert result.fields["estimated_total"].value == Decimal("580000")  # kept as written
+    assert result.total_for_rules == Decimal("600000")
+
+
+def test_price_and_total_that_disagree_are_asked_again() -> None:
+    result = _extract("500 each so 3000 total")  # 5 × 500 = 2,500: 20 % apart
+    assert result.fields["estimated_total"].status is CONFLICTING

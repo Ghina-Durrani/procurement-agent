@@ -408,6 +408,18 @@ def _total_from_price_per_item(
         amounts = _amounts(answer)
         if amounts is not None and count is not None and len(amounts) > 1:
             amounts.discard(Decimal(count))
+        if count is not None and count > 0 and amounts is not None and len(amounts) == 2:
+            # A price and a total ("500 each so 2500 total"): take the total when it matches
+            # quantity × price within the tolerance; the rules use the higher (D-071 (2)).
+            price, stated = sorted(amounts)
+            calculated = Decimal(count) * price
+            if price > 0 and abs(calculated - stated) <= max(Decimal(1), calculated * TOTAL_TOLERANCE):
+                fields["estimated_total"] = ExtractedField(status=PRESENT, value=stated, evidence=evidence)
+                notes.append(
+                    f"estimated_total: the requester gave a price per item and a total that match "
+                    f"({count} × {_amount(price)} = {_amount(calculated)}, stated {_amount(stated)})."
+                )
+                return calculated if calculated >= stated else None
         if count is not None and count > 0 and amounts is not None and len(amounts) == 1:
             price = amounts.pop()
             if price > 0:
