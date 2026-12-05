@@ -15,6 +15,7 @@ export function renderAt(path: string) {
           <Route path="/requests/new" element={<NewRequestPage />} />
           <Route path="/requests/:id" element={<RequestDetailPage />} />
           <Route path="/reviews" element={<ReviewQueuePage />} />
+          <Route path="/reviews/requests/:id" element={<RequestDetailPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

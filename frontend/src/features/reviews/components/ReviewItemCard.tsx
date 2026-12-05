@@ -97,7 +97,7 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
       <QuestionsSection title="System questions" rounds={systemRounds} />
       <QuestionsSection title="Reviewer questions" rounds={reviewerRounds} />
       <Link
-        to={`/requests/${item.request_id}`}
+        to={`/reviews/requests/${item.request_id}`}
         className="w-fit text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         View full details →

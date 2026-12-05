@@ -17,12 +17,14 @@ from app.schemas.requests import (
     RequestSummary,
 )
 from app.services.intake.clarification import answer_clarification, rounds_of
+from app.core.errors import NotFound
+from app.services.audit.history import may_see_request
 from app.services.intake.visibility import is_reviewer
 from app.services.intake.withdraw import withdraw_request
 from app.services.review.service import UNDER_REVIEW, approvals_of
 from app.services.intake.service import (
     count_own_requests_by_status,
-    get_readable_request,
+    get_company_request,
     latest_evaluations,
     latest_extraction,
     list_own_requests,
@@ -90,8 +92,11 @@ def request_stats(db: DbSession, user: CurrentUser) -> RequestStats:
 
 @router.get("/{request_id}", response_model=RequestDetail)
 def read_request(request_id: uuid.UUID, db: DbSession, user: CurrentUser) -> RequestDetail:
-    """The requester's own request; a reviewer of the same company may read any (R3-13)."""
-    return _detail(db, user, get_readable_request(db, user, request_id, is_reviewer(db, user)))
+    """The requester, an auditor, or a reviewer involved with this request (least privilege)."""
+    request = get_company_request(db, user, request_id)
+    if not may_see_request(db, user, request):
+        raise NotFound("Request not found.")  # 404, not 403: do not reveal that it exists
+    return _detail(db, user, request)
 
 
 @router.post("/{request_id}/clarifications", response_model=RequestDetail)

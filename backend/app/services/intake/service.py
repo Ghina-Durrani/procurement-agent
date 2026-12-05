@@ -58,21 +58,15 @@ def _own_requests(user: User) -> Select[ProcurementRequest]:
     )
 
 
-def get_readable_request(
-    db: Session, user: User, request_id: uuid.UUID, reviewer: bool
-) -> ProcurementRequest:
-    """The requester's own request, or any request of the company for a reviewer (R3-13).
-
-    The same rule as the request history (D-069): reviewers decide on requests, so they may
-    read them in full. Everyone else gets 404, and other companies are never visible.
-    """
-    query = select(ProcurementRequest).where(
-        ProcurementRequest.organization_id == user.organization_id,
-        ProcurementRequest.id == request_id,
-    )
-    if not reviewer:
-        query = query.where(ProcurementRequest.requester_id == user.id)
-    request = db.scalars(query).one_or_none()
+def get_company_request(db: Session, user: User, request_id: uuid.UUID) -> ProcurementRequest:
+    """A request of the user's own company, or 404. Who may read it is checked by the caller
+    (`may_see_request`, least privilege); other companies are never visible."""
+    request = db.scalars(
+        select(ProcurementRequest).where(
+            ProcurementRequest.organization_id == user.organization_id,
+            ProcurementRequest.id == request_id,
+        )
+    ).one_or_none()
     if request is None:
         raise NotFound("Request not found.")
     return request

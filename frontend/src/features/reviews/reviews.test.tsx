@@ -303,7 +303,7 @@ describe('Waiting for an answer and the Q&A (R3-12)', () => {
     expect(within(reviewers).queryByText('Why is this purchase needed?')).not.toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'View full details →' })).toHaveAttribute(
       'href',
-      '/requests/r1',
+      '/reviews/requests/r1',
     )
     expect(within(card).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: /Assigned to you/ })).toHaveTextContent('· 0')

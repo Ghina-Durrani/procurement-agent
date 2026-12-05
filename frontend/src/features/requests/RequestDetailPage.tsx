@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/domain/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RequestHistoryPanel } from '@/features/audit'
@@ -23,6 +23,15 @@ export function RequestDetailPage() {
   // A reviewer may read a colleague's request (R3-13): label it for them and lead back to
   // the review queue instead of "my requests".
   const mine = request.data?.viewer_is_requester ?? true
+  // Opened as /requests/:id but not the reader's own (a typed or shared link): show it under
+  // the review queue, so "My requests" is never highlighted for someone else's request.
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!mine && location.pathname.startsWith('/requests/')) {
+      void navigate(`/reviews/requests/${id}`, { replace: true })
+    }
+  }, [mine, location.pathname, id, navigate])
   return (
     <div className="flex flex-col gap-6">
       <PageHeader

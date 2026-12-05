@@ -52,6 +52,8 @@ export default function App() {
                 <Route path="/requests/:id" element={<RequestDetailPage />} />
                 <Route element={<RequireReviewer />}>
                   <Route path="/reviews" element={<ReviewQueuePage />} />
+                  {/* A colleague's request opened from the queue, under "Review queue". */}
+                  <Route path="/reviews/requests/:id" element={<RequestDetailPage />} />
                 </Route>
                 <Route element={<RequireAuditor />}>
                   <Route path="/audit" element={<AuditLogPage />} />

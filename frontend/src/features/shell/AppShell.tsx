@@ -55,7 +55,7 @@ export function AppShell() {
       to: '/reviews',
       label: 'Review queue',
       Icon: ClipboardCheck,
-      active: (p) => p === '/reviews',
+      active: (p) => p === '/reviews' || p.startsWith('/reviews/'),
       // Only what can be decided now; requests waiting for an answer are not counted.
       count: queue.data?.items.filter((item) => !item.waiting_for_requester).length,
     })

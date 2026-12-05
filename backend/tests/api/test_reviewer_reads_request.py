@@ -1,6 +1,7 @@
-"""R3-13: a reviewer of the same company may read a request in full, read-only.
+"""Who may read a request (R3-13, least privilege from 2026-12-06), always read-only.
 
-Same rule as the request history (D-069). Answering and withdrawing stay with the requester.
+The requester; an auditor; a reviewer whose role can decide one of its items (the ladder
+counts); a reviewer who acted on it. Not every reviewer. The history follows the same rule.
 """
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models import Organization, User
 from tests.api.auth_helpers import session_cookie_for
 from tests.api.conftest import ScriptedAI
-from tests.api.test_reviews import MANAGER, MANAGER_LEVEL, as_, submit
+from tests.api.test_reviews import FINANCE, MANAGER, MANAGER_LEVEL, PROCUREMENT, SENIOR, as_, submit
 from tests.api.test_reviews import employee  # noqa: F401 - pytest fixture
 from tests.db.db_factories import make_org, make_user
 
@@ -67,3 +68,21 @@ def test_a_reviewer_of_another_company_gets_404(
 def _cookie(session: Session, user: User) -> dict[str, str]:
     name, token = session_cookie_for(session, user)
     return {"Cookie": f"{name}={token}"}
+
+
+def test_a_reviewer_not_involved_gets_404_for_the_request_and_its_history(
+    client: TestClient, ai: ScriptedAI, employee: User  # noqa: F811
+) -> None:
+    # Manual test round 5: the finance approver could open a manager's item about chairs.
+    request_id = submit(client, ai, MANAGER_LEVEL)["id"]
+    assert client.get(f"{URL}/{request_id}", headers=as_(FINANCE)).status_code == 404
+    assert client.get(f"{URL}/{request_id}/history", headers=as_(FINANCE)).status_code == 404
+
+
+def test_the_ladder_and_auditors_may_read_it(
+    client: TestClient, ai: ScriptedAI, employee: User  # noqa: F811
+) -> None:
+    request_id = submit(client, ai, MANAGER_LEVEL)["id"]
+    for who in (SENIOR, PROCUREMENT):  # a higher role, and an auditor
+        assert client.get(f"{URL}/{request_id}", headers=as_(who)).status_code == 200, who
+        assert client.get(f"{URL}/{request_id}/history", headers=as_(who)).status_code == 200, who

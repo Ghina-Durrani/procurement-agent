@@ -18,10 +18,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.errors import Forbidden, NotFound
-from app.models import AuditEvent, ProcurementRequest, User
+from app.models import Approval, AuditEvent, ProcurementRequest, User
 from app.services.intake import company_facts
 from app.services.intake.visibility import is_reviewer
-from app.services.review.roles import management_ladder
+from app.services.review.roles import management_ladder, roles_user_can_decide
 
 REQUEST_ENTITY = "procurement_request"
 
@@ -87,9 +87,9 @@ def request_history(db: Session, user: User, request_id: uuid.UUID) -> list[Hist
             ProcurementRequest.organization_id == user.organization_id,
         )
     ).one_or_none()
-    reviewer = is_reviewer(db, user)
-    if request is None or (request.requester_id != user.id and not reviewer):
+    if request is None or not may_see_request(db, user, request):
         raise NotFound("Request not found.")
+    reviewer = is_reviewer(db, user)
     actor = aliased(User)
     rows = db.execute(
         select(AuditEvent, actor)
@@ -126,6 +126,47 @@ def auditor_roles(db: Session, user: User) -> set[str]:
 
 def is_auditor(db: Session, user: User) -> bool:
     return user.role.strip().upper() in auditor_roles(db, user)
+
+
+def may_see_request(db: Session, user: User, request: ProcurementRequest) -> bool:
+    """Least privilege (manual test round 5, 2026-12-06): who may read one request.
+
+    The requester; an auditor; a reviewer whose role can decide one of its review items
+    (the management ladder counts); or a reviewer who already acted on it (decided, asked a
+    question). Not every reviewer of the company: a finance approver does not see a manager's
+    item about books. Other companies never.
+    """
+    if request.organization_id != user.organization_id:
+        return False
+    if request.requester_id == user.id:
+        return True
+    if not is_reviewer(db, user):
+        return False
+    if is_auditor(db, user):
+        return True
+    policy = company_facts.active_policy(db, user.organization_id)
+    allowed = roles_user_can_decide(user.role, policy[0] if policy else None)
+    for_my_role = db.scalar(
+        select(Approval.id)
+        .where(
+            Approval.organization_id == request.organization_id,
+            Approval.request_id == request.id,
+            func.upper(Approval.required_role).in_(allowed),
+        )
+        .limit(1)
+    )
+    if for_my_role is not None:
+        return True
+    acted = db.scalar(
+        select(AuditEvent.id)
+        .where(
+            AuditEvent.organization_id == request.organization_id,
+            AuditEvent.entity_id == request.id,
+            AuditEvent.actor_user_id == user.id,
+        )
+        .limit(1)
+    )
+    return acted is not None
 
 
 @dataclass(frozen=True)
