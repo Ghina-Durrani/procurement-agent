@@ -343,3 +343,26 @@ def test_app_reads_a_unit_price_written_as_words(
     assert body["status"] == "NEEDS_CLARIFICATION"
     reason = next(r["reason"] for r in decision_of(body)["triggered_rules"] if r["rule_id"] == "POL-001")
     assert "3 × 12,000 = 36,000" in reason
+
+
+def test_app_shows_the_higher_amount_the_rules_used(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    # D-071/D-072: 3 × 10,500 = 31,500 is within 10 % of "Rs 30,000 total" but higher.
+    text = "Need 3 office chairs at Rs 10,500 each from Metro Furniture, Rs 30,000 total, for the new meeting room."
+    price = {"status": "PRESENT", "value": "10500", "evidence": "Rs 10,500 each"}
+    ai.script(scripted_reply(*_chair_parts(), unit_price=price))
+    body = _submit(client, text)
+    assert body["status"] == "APPROVED"
+    assert next(f for f in body["fields"] if f["name"] == "estimated_total")["value"] == "30000"
+    assert body["amount_for_approval"] == {
+        "amount": "31500", "quantity": 3, "unit_price": "10500", "currency": "PKR",
+    }
+
+
+def test_app_shows_no_extra_amount_for_a_plain_total(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    ai.script(chairs_reply())
+    body = _submit(client, CHAIRS)
+    assert body["amount_for_approval"] is None

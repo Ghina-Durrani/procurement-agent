@@ -289,6 +289,23 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AmountCheckRead
+         * @description The amount the rules used when it is higher than the stated total (D-071, D-072).
+         *
+         *     Code worked it out as quantity × unit price, both backed by the request's own words.
+         *     The stated total stays in `fields` exactly as written.
+         */
+        AmountCheckRead: {
+            /** Amount */
+            amount: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit Price */
+            unit_price: string;
+            /** Currency */
+            currency?: string | null;
+        };
+        /**
          * ApprovalRead
          * @description One review of a request, as the requester sees it.
          */
@@ -498,6 +515,7 @@ export interface components {
              * @default []
              */
             fields: components["schemas"]["FieldRead"][];
+            amount_for_approval?: components["schemas"]["AmountCheckRead"] | null;
             /**
              * Full Details
              * @default false
