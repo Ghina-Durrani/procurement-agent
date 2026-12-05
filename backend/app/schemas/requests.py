@@ -280,7 +280,8 @@ def _amount_for_approval(extraction: Extraction | None) -> AmountCheckRead | Non
         quantity = int(fields["quantity"]["value"])
     except (KeyError, TypeError, ValueError, ArithmeticError):
         return None
-    if calculated <= stated or quantity <= 0:
+    # Equal only when the total was worked out from a price per item (D-071 (7)).
+    if calculated < stated or quantity <= 0:
         return None
     currency = fields.get("currency") or {}
     return AmountCheckRead(

@@ -171,7 +171,8 @@ def _check(
         fields[name] = field
         if note:
             notes.append(note)
-    notes.extend(_apply_answers(fields, answers, text))
+    answer_notes, answer_conflicts, per_item_total = _apply_answers(fields, answers, text)
+    notes.extend(answer_notes)
 
     backing_note = _back_category_with_item(fields)
     if backing_note:
@@ -183,13 +184,16 @@ def _check(
     unit_price, price_note, price_unreadable = _check_unit_price(parsed, text)
     if price_note:
         notes.append(price_note)
-    conflicts: dict[str, str] = {}
+    conflicts: dict[str, str] = dict(answer_conflicts)
     mismatch, calculated_total = _check_total(fields, unit_price, text, unreadable=price_unreadable)
     if calculated_total is not None:
         notes.append(
             f"estimated_total: quantity × unit price is {_amount(calculated_total)}, within "
             "10 % of the stated total but higher; the rules use the higher amount."
         )
+    elif per_item_total is not None and fields["estimated_total"].status is PRESENT:
+        # The total was worked out from a price per item, so the page shows how (D-072).
+        calculated_total = per_item_total
     if mismatch:
         conflicts["estimated_total"] = mismatch
         notes.append(f"estimated_total: {mismatch}; sent for checking.")
@@ -265,6 +269,12 @@ def _check_unit_price(parsed: LLMReply, text: str) -> tuple[Decimal | None, str 
 
 def _one_amount(words: str) -> Decimal | None:
     """The single amount in words such as "Rs 4,000 each" or "4k per unit", else None."""
+    amounts = _amounts(words)
+    return amounts.pop() if amounts is not None and len(amounts) == 1 else None
+
+
+def _amounts(words: str) -> set[Decimal] | None:
+    """Every distinct amount in the words; None if one cannot be read."""
     amounts: set[Decimal] = set(_word_numbers(words))
     for number, suffix in _NUMBER.findall(words):
         try:
@@ -272,7 +282,7 @@ def _one_amount(words: str) -> Decimal | None:
         except InvalidOperation:
             return None
         amounts.add(base * _MULTIPLIER[suffix.casefold()] if suffix else base)
-    return amounts.pop() if len(amounts) == 1 else None
+    return amounts
 
 
 def _check_total(
@@ -331,15 +341,41 @@ def _check_total(
 _ANSWER_FIELDS = ("estimated_total", "quantity")
 
 
-def _apply_answers(fields: dict[str, ExtractedField], answers: Mapping[str, str], text: str) -> list[str]:
+# An answer to "what is the total?" that gives an amount per item or per period is not a
+# total (D-071 (7)). Words for a period are checked first: "per month" is not a price per item.
+_PER_PERIOD = re.compile(
+    r"\b(?:per|a|an|each|every)\s+(?:hour|day|week|month|year|annum)\b"
+    r"|\b(?:hourly|daily|weekly|monthly|yearly|annually)\b",
+    re.IGNORECASE,
+)
+_PER_ITEM = re.compile(
+    r"\b(?:each|apiece|per)\b|\ba\s+(?:piece|unit|pc)\b|/\s*(?:unit|piece|pcs?|item)\b",
+    re.IGNORECASE,
+)
+
+
+def _apply_answers(
+    fields: dict[str, ExtractedField], answers: Mapping[str, str], text: str
+) -> tuple[list[str], dict[str, str], Decimal | None]:
     """The requester's latest answer to a one-field follow-up replaces earlier values.
 
     Only when the answer holds exactly one amount (quantity: a whole number above zero) and
     is part of the text the model read. Anything else is left to the model's reading.
+    Returns (notes, conflicts written by code, total worked out from a price per item).
+
+    A total given per item ("Rs 10,000 each") is multiplied by the quantity, which must be
+    PRESENT; otherwise, or for an amount per period, the total is CONFLICTING (D-071 (7)).
     """
-    notes = []
-    for name, answer in answers.items():
+    notes: list[str] = []
+    conflicts: dict[str, str] = {}
+    per_item_total: Decimal | None = None
+    # Quantity first, so a total given per item uses the latest quantity.
+    for name in sorted(answers, key=lambda field: field != "quantity"):
+        answer = answers[name]
         if name not in _ANSWER_FIELDS or not answer.strip() or not _contains(text, answer):
+            continue
+        if name == "estimated_total" and (_PER_PERIOD.search(answer) or _PER_ITEM.search(answer)):
+            per_item_total = _total_from_price_per_item(fields, answer, notes, conflicts)
             continue
         amount = _one_amount(answer)
         if amount is None or amount <= 0:
@@ -352,7 +388,41 @@ def _apply_answers(fields: dict[str, ExtractedField], answers: Mapping[str, str]
             value = amount
         fields[name] = ExtractedField(status=PRESENT, value=value, evidence=_short(answer, 200))
         notes.append(f"{name}: taken from the requester's latest follow-up answer.")
-    return notes
+    return notes, conflicts, per_item_total
+
+
+def _total_from_price_per_item(
+    fields: dict[str, ExtractedField], answer: str, notes: list[str], conflicts: dict[str, str]
+) -> Decimal | None:
+    """quantity × price for an answer such as "Rs 10,000 each"; fail closed when unclear.
+
+    Both numbers come from the requester, so code only multiplies; nothing is guessed. The
+    quantity may be repeated in the answer ("5 chairs, Rs 10,000 each").
+    """
+    evidence = _short(answer, 200)
+    if _PER_PERIOD.search(answer):
+        problem = "your answer gives an amount per period of time, not the total"
+    else:
+        quantity = fields["quantity"]
+        count = quantity.value if quantity.status is PRESENT and isinstance(quantity.value, int) else None
+        amounts = _amounts(answer)
+        if amounts is not None and count is not None and len(amounts) > 1:
+            amounts.discard(Decimal(count))
+        if count is not None and count > 0 and amounts is not None and len(amounts) == 1:
+            price = amounts.pop()
+            if price > 0:
+                total = Decimal(count) * price
+                fields["estimated_total"] = ExtractedField(status=PRESENT, value=total, evidence=evidence)
+                notes.append(
+                    f"estimated_total: the requester gave a price per item; code calculated "
+                    f"{count} × {_amount(price)} = {_amount(total)}."
+                )
+                return total
+        problem = "your answer gives a price per item, and the number of items or the price is not clear"
+    fields["estimated_total"] = ExtractedField(status=FieldStatus.CONFLICTING, evidence=evidence)
+    conflicts["estimated_total"] = problem
+    notes.append(f"estimated_total: {problem}; sent for checking.")
+    return None
 
 
 def _check_payment_party(parsed: LLMReply, fields: dict[str, ExtractedField], text: str) -> str | None:

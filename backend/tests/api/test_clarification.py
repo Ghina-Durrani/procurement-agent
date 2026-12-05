@@ -397,3 +397,58 @@ def test_latest_answers_use_only_one_question_rounds_and_the_newest() -> None:
         Clarification(round_number=4, questions=[{"field": "quantity", "question": "?"}]),  # not answered
     ]
     assert latest_answers(rounds) == {"estimated_total": "40000"}
+
+
+# --- D-071 (7): a price per item given as the answer to "what is the total?" ---------------------
+
+
+PKR_NO_AMOUNT = "Need 3 office chairs from Metro Furniture for the new meeting room, paid in PKR."
+
+
+def _pkr_reply(**changes: object) -> str:
+    values = {**_VALUES, "estimated_total": None, **changes}
+    evidence = {name: quote for name, quote in _EVIDENCE.items() if values.get(name) is not None}
+    evidence["currency"] = "PKR"
+    return scripted_reply(values, evidence)
+
+
+def test_price_each_as_the_answer_is_multiplied_and_shown(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    ai.script(_pkr_reply())
+    first = _submit(client, PKR_NO_AMOUNT)
+    assert [q["field"] for q in first["clarifications"][0]["questions"]] == ["estimated_total"]
+    # The model misses both the total and the unit price in "Rs 12,000 each" (case B).
+    ai.script(_pkr_reply())
+    body = _answer(client, first["id"], "Rs 12,000 each")
+    total = next(f for f in body["fields"] if f["name"] == "estimated_total")
+    assert total["value"] == "36000"  # 3 × 12,000, never 12,000
+    assert body["amount_for_approval"] == {
+        "amount": "36000", "quantity": 3, "unit_price": "12000", "currency": "PKR",
+    }
+    assert body["status"] == "APPROVED"
+
+
+def test_total_and_currency_round_is_read_as_a_total_answer() -> None:
+    both = [{"field": "estimated_total", "question": "?"}, {"field": "currency", "question": "?"}]
+    other = [{"field": "estimated_total", "question": "?"}, {"field": "quantity", "question": "?"}]
+    rounds = [
+        Clarification(round_number=1, questions=both, answer_text="Rs 120,000 each"),
+        Clarification(round_number=2, questions=other, answer_text="5 laptops, Rs 600,000"),
+    ]
+    # Round 2 asked about two different things, so it is left to the AI.
+    assert latest_answers(rounds) == {"estimated_total": "Rs 120,000 each"}
+
+
+def test_price_each_answer_to_the_total_and_currency_round(
+    client: TestClient, ai: ScriptedAI, demo_employee: User
+) -> None:
+    # Live run 2026-12-05: "Need 5 laptops" asks for the total and the currency together.
+    ai.script(no_amount())
+    first = _submit(client)
+    assert {q["field"] for q in first["clarifications"][0]["questions"]} == {"estimated_total", "currency"}
+    ai.script(reply(estimated_total=None))  # the model reads PKR but misses the total
+    body = _answer(client, first["id"], "Rs 12,000 each")
+    total = next(f for f in body["fields"] if f["name"] == "estimated_total")
+    assert total["value"] == "36000"
+    assert body["status"] == "APPROVED"

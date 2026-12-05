@@ -108,15 +108,19 @@ def latest_answers(rounds: list[Clarification]) -> dict[str, str]:
 
     With one question the answer can only be about that field, so code may use it directly
     (the extractor decides whether it holds one clear value). A round with several questions
-    is left to the AI's reading of the whole text.
+    is left to the AI's reading of the whole text, with one exception: total plus currency,
+    the pair asked whenever the amount is missing, is read as an answer about the total
+    ("Rs 600,000"); the currency is still read by the AI (D-071 (7)).
     """
     answers: dict[str, str] = {}
     for round_ in sorted(rounds, key=lambda r: r.round_number):
-        if round_.answer_text is None or len(round_.questions) != 1:
+        if round_.answer_text is None:
             continue
-        field = round_.questions[0].get("field")
-        if isinstance(field, str):
-            answers[field] = round_.answer_text
+        fields = [question.get("field") for question in round_.questions]
+        if len(fields) == 1 and isinstance(fields[0], str):
+            answers[fields[0]] = round_.answer_text
+        elif sorted(f for f in fields if isinstance(f, str)) == ["currency", "estimated_total"] and len(fields) == 2:
+            answers["estimated_total"] = round_.answer_text
     return answers
 
 
