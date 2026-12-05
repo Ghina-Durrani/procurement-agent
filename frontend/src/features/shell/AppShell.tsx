@@ -56,7 +56,8 @@ export function AppShell() {
       label: 'Review queue',
       Icon: ClipboardCheck,
       active: (p) => p === '/reviews',
-      count: queue.data?.items.length,
+      // Only what can be decided now; requests waiting for an answer are not counted.
+      count: queue.data?.items.filter((item) => !item.waiting_for_requester).length,
     })
   }
   if (me.data?.can_audit) {

@@ -133,7 +133,7 @@ export function DashboardPage() {
             </span>
             <span>
               <span className="block text-2xl font-semibold tabular-nums">
-                {queue.data.items.length}
+                {queue.data.items.filter((item) => !item.waiting_for_requester).length}
               </span>
               <span className="text-sm text-muted-foreground">Waiting for your review</span>
             </span>

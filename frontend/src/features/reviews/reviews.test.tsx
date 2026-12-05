@@ -34,6 +34,8 @@ function anItem(changes: Partial<ReviewItem> = {}): ReviewItem {
     needed_by_date: null,
     approve_blocked_reason: null,
     reviewer_questions_left: 3,
+    waiting_for_requester: false,
+    clarifications: [],
     ...changes,
   }
 }
@@ -244,5 +246,47 @@ describe('Queue grouped by role (R3-10)', () => {
     expect(
       within(lower).getByRole('article', { name: 'Review for Demo Employee' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('Waiting for an answer and the Q&A (R3-12)', () => {
+  it('keeps an asked request in sight with the question and no buttons', async () => {
+    server.use(
+      http.get(REVIEWS, () =>
+        HttpResponse.json({
+          items: [
+            anItem({
+              status: 'NEEDS_CLARIFICATION',
+              waiting_for_requester: true,
+              clarifications: [
+                {
+                  round_number: 1,
+                  questions: [
+                    {
+                      field: 'reviewer_question',
+                      question: '<b>Which department?</b>',
+                      asked_by: 'Demo Manager',
+                    },
+                  ],
+                  answer: null,
+                  asked_at: '2026-12-05T18:04:00Z',
+                  answered_at: null,
+                },
+              ],
+            }),
+          ],
+        }),
+      ),
+    )
+    renderAt('/reviews')
+
+    const section = await screen.findByRole('region', {
+      name: "Waiting for the requester's answer",
+    })
+    const card = within(section).getByRole('article', { name: 'Review for Demo Employee' })
+    expect(within(card).getByText('<b>Which department?</b>')).toBeInTheDocument() // as text
+    expect(within(card).getByText('Not answered yet.')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Assigned to you/ })).toHaveTextContent('· 0')
   })
 })

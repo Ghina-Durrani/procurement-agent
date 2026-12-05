@@ -85,8 +85,36 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
           ))}
         </ul>
       )}
-      {item.approve_blocked_reason && (
-        <p className="text-sm text-muted-foreground">{item.approve_blocked_reason}</p>
+      {item.clarifications.length > 0 && (
+        <section aria-label="Questions and answers" className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">Questions and answers</h3>
+          {item.clarifications.map((round) => (
+            <div key={round.round_number} className="rounded-lg border p-3 text-sm">
+              {round.questions.map((q) => (
+                // People's words (questions and answers): plain text only.
+                <p key={q.field} className="break-words whitespace-pre-wrap">
+                  <span className="text-muted-foreground">
+                    {q.asked_by ? `${q.asked_by} asked: ` : 'System asked: '}
+                  </span>
+                  {q.question}
+                </p>
+              ))}
+              <p className="mt-1 break-words whitespace-pre-wrap">
+                <span className="text-muted-foreground">Answer: </span>
+                {round.answer ?? 'Not answered yet.'}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
+      {item.waiting_for_requester ? (
+        <p className="text-sm text-muted-foreground">
+          Waiting for {item.requester_name} to answer. You can decide once the answer is in.
+        </p>
+      ) : (
+        item.approve_blocked_reason && (
+          <p className="text-sm text-muted-foreground">{item.approve_blocked_reason}</p>
+        )
       )}
 
       {mode !== 'idle' && (
@@ -115,7 +143,7 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {mode === 'idle' && (
+        {mode === 'idle' && !item.waiting_for_requester && (
           <>
             <Button
               disabled={busy || Boolean(item.approve_blocked_reason)}

@@ -13,8 +13,11 @@ export function ReviewQueuePage() {
   const items = queue.data?.items ?? []
   // Items for the reviewer's own role first; a higher role also sees lower levels (the
   // ladder, D-065), shown apart so the reviewer's own work is easy to find (R3-10).
-  const mine = items.filter((item) => item.required_role.toUpperCase() === role)
-  const lower = items.filter((item) => item.required_role.toUpperCase() !== role)
+  const ready = items.filter((item) => !item.waiting_for_requester)
+  const mine = ready.filter((item) => item.required_role.toUpperCase() === role)
+  const lower = ready.filter((item) => item.required_role.toUpperCase() !== role)
+  // Asked a question and waiting for the answer: kept in sight, decided later (R3-12).
+  const waiting = items.filter((item) => item.waiting_for_requester)
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -48,6 +51,13 @@ export function ReviewQueuePage() {
               title="Lower levels you can also decide"
               description="These need a lower role. As a higher role you may decide them too."
               items={lower}
+            />
+          )}
+          {waiting.length > 0 && (
+            <QueueSection
+              title="Waiting for the requester's answer"
+              description="A reviewer asked a question. These come back above when the answer is in."
+              items={waiting}
             />
           )}
         </>

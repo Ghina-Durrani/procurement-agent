@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
 from app.models.enums import Priority, RequestStatus
-from app.schemas.requests import RuleRead, _utc
+from app.schemas.requests import ClarificationRead, RuleRead, _utc
 from app.services.review.service import MAX_REVIEWER_QUESTION_CHARS, QueueItem, approve_refusal
 
 MAX_COMMENT_CHARS = 1000
@@ -67,6 +67,11 @@ class ReviewItem(BaseModel):
     # UX hints only; the server checks everything again when a decision is sent.
     approve_blocked_reason: str | None
     reviewer_questions_left: int
+    # The requester is answering a reviewer's question: shown, but not decidable yet (R3-12).
+    waiting_for_requester: bool
+    # Every follow-up question (system and reviewers) with the requester's answers, oldest
+    # first. Plain text written by people: shown as text, never as HTML.
+    clarifications: list[ClarificationRead]
 
     @field_serializer("submitted_at")
     def _submitted_at(self, value: datetime) -> str:
@@ -93,6 +98,8 @@ class ReviewItem(BaseModel):
             needed_by_date=request.needed_by_date,
             approve_blocked_reason=approve_refusal(request, item.evaluation),
             reviewer_questions_left=item.reviewer_questions_left,
+            waiting_for_requester=item.waiting_for_requester,
+            clarifications=[ClarificationRead.from_row(row) for row in item.rounds],
         )
 
 

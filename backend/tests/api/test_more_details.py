@@ -44,7 +44,15 @@ def test_asking_sends_the_request_back_to_the_requester(
 
     response = ask(client, MANAGER, approval_id)
     assert response.status_code == 200
-    assert response.json()["items"] == []  # it left the manager's queue
+    # It stays in the manager's queue, waiting for the answer, with the question shown (R3-12).
+    [waiting] = response.json()["items"]
+    assert waiting["waiting_for_requester"] is True
+    assert waiting["clarifications"][-1]["questions"][0]["question"] == QUESTION
+    # Deciding still waits for the answer.
+    refused = client.post(
+        f"/api/v1/reviews/{approval_id}/decision", json={"decision": "APPROVED"}, headers=as_(MANAGER)
+    )
+    assert refused.status_code == 409
 
     body = detail(client, request_id)
     assert body["status"] == "NEEDS_CLARIFICATION"

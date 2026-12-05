@@ -19,7 +19,7 @@ reviewer rejects with a comment and the employee sends a clear request.
 """
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
@@ -94,6 +94,13 @@ class QueueItem:
     evaluation: PolicyEvaluation
     requester: User
     reviewer_questions_left: int = MAX_REVIEWER_QUESTIONS
+    # Every question and answer so far, so the reviewer decides with the whole exchange.
+    rounds: list[Clarification] = field(default_factory=list)
+
+    @property
+    def waiting_for_requester(self) -> bool:
+        """A reviewer asked a question and the requester has not answered yet (R3-12)."""
+        return self.request.status is RequestStatus.NEEDS_CLARIFICATION
 
 
 def queue_for(db: Session, user: User) -> list[QueueItem]:
@@ -113,7 +120,9 @@ def queue_for(db: Session, user: User) -> list[QueueItem]:
             Approval.organization_id == user.organization_id,
             Approval.decision == ApprovalDecision.PENDING,
             func.upper(Approval.required_role).in_(allowed),
-            ProcurementRequest.status.in_(UNDER_REVIEW),
+            # Also a request waiting for the answer to a reviewer's question, so it stays in
+            # sight (R3-12); decide() still refuses it until the answer is in.
+            ProcurementRequest.status.in_((*UNDER_REVIEW, RequestStatus.NEEDS_CLARIFICATION)),
             # Own requests are hidden; POL-009 below still refuses a decision sent directly.
             ProcurementRequest.requester_id != user.id,
         )
@@ -123,7 +132,8 @@ def queue_for(db: Session, user: User) -> list[QueueItem]:
     # Only the request's current review: an older one is replaced when it is evaluated again.
     current = [item for item in items if _is_current(db, item.request, item.evaluation)]
     for item in current:  # a UX hint; request_more_details checks again
-        used = reviewer_questions_used(rounds_of(db, item.request))
+        item.rounds = rounds_of(db, item.request)
+        used = reviewer_questions_used(item.rounds)
         item.reviewer_questions_left = max(0, MAX_REVIEWER_QUESTIONS - used)
     return current
 

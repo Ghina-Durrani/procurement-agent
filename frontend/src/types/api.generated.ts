@@ -655,6 +655,10 @@ export interface components {
             approve_blocked_reason: string | null;
             /** Reviewer Questions Left */
             reviewer_questions_left: number;
+            /** Waiting For Requester */
+            waiting_for_requester: boolean;
+            /** Clarifications */
+            clarifications: components["schemas"]["ClarificationRead"][];
         };
         /** ReviewQueue */
         ReviewQueue: {
