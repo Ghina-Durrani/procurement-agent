@@ -1,8 +1,8 @@
 # Project Status
 
-Living progress record. Update it when a task changes state. Do not mark a task Done unless its acceptance criteria and tests are satisfied and the checks were actually run. **The application does not work end to end yet:** its main parts work and are tested on their own, but no application workflow joins them (section 3).
+Living progress record. Update it when a task changes state. Do not mark a task Done unless its acceptance criteria and tests are satisfied and the checks were actually run. **Module 1 works end to end (FYP-I):** sign-in, request submission, AI extraction, policy decision, clarification, human review, withdraw and audit history are joined in one application on `main` and tried in a real browser. Later modules (supplier sourcing onwards) are not built yet (section 3.4).
 
-**Last audit:** 2026-11-24 (D-057), updated the same day when the first vertical slice was finished (tasks 1 to 4). Branch `feat/extraction-slice` was **merged into `main` on 2026-12-03** (team agreed, D-046); new work starts from `main`. Checks in section 5 were run in a cloud sandbox on that date; the real-model runs in section 4 were run on Maira's laptop.
+**Last audit:** 2026-11-24 (D-057), updated the same day when the first vertical slice was finished (tasks 1 to 4). Branch `feat/extraction-slice` was **merged into `main` on 2026-12-03** (team agreed, D-046); new work starts from `main`. **Refreshed on 2026-12-05** so every section matches the merged code (sections 1 to 8 had fallen behind the change log). Latest checks are in section 5.1; the real-model runs in section 4 were run on Maira's laptop.
 
 ## 1. Agreed roadmap from here (D-057)
 
@@ -17,7 +17,7 @@ The team built the uncertain parts first on purpose: the policy engine, the AI e
 
 No new development datasets, weaker-model experiments or major redesigns without discussing the need first.
 
-**Where we are (2026-11-26):** steps 1 and 2 are done: clean, same-baseline challenge runs for both systems and their analysis (`evaluation/results/challenge-run-1-analysis.md`). Step 3 is done locally: findings 13 and 14 (D-062) and CH-005, CH-016, CH-032 (D-063) are fixed and tested through the web app path; live confirmation waits for Groq allowance. Step 4, the first vertical slice, is built and was tried in a real browser. **Now:** step 5, extending the slice in fake mode, starting with employee clarification. The final 50-case run stays near the end.
+**Where we are (2026-12-05):** steps 1 to 4 are done, and step 5 is done for Module 1: clarification, review queue and ladder, withdraw, real login, role-based display, reviewer questions, audit history, professional UI and the demo script, all merged into `main` on 2026-12-03 and rehearsed live with Groq. **Now:** FYP-I demo on 7 December (Haya: manual test rounds, clean database, slides). **Next module:** supplier sourcing, built by Maira on its own branch (`feat/sourcing-agent`) from `main`. Still open from step 3: the post-fix System B challenge run (live confirmation of D-062 and D-063). The final 50-case run stays near the end.
 
 **First vertical slice (target of step 4).** Reuses the existing parts:
 employee submits a request in a minimal React form → API receives it → database stores the original → Groq extraction → evidence checks → policy engine → decision, rule IDs and reasons saved → the employee opens the request and sees its status.
@@ -33,14 +33,16 @@ employee submits a request in a minimal React form → API receives it → datab
 | 3 | Minimal data/API vertical slice | **Done (first slice)** | Tasks 1 to 4: React form → API → database → extraction (fake or live AI) → evidence checks → policy engine → decision and reasons saved → status page. Tried in a real browser on 2026-11-26 |
 | 4 | Deterministic policy engine | Done | `backend/app/policy/`, 125 tests; not yet called by any app workflow |
 | 5 | Extraction interface and provider | Done, integrated | Used by the app since slice task 3 (D-059). Clarification loop built 2026-11-28 (D-064), tested with the scripted fake AI only |
-| 6 | Human review and audit | In progress | Review queue built 2026-11-28 (D-065); audit history screen not built |
-| 7 | Minimal UI | In progress | Sign-in page (D-011); employee screens: my requests, new request, request details with clarification and reviews; review queue |
+| 6 | Human review and audit | Done (Module 1) | Review queue and ladder (D-065), reviewer questions (D-068), request history and company audit log (D-069) |
+| 7 | Minimal UI | Done (Module 1) | Sign-in, dashboard, new request, my requests, request details, review queue, audit log, change password; phone layout. Brand theme 2026-12-03 |
 | 8 | Evaluation: System A vs System B | In progress | Dev run 1 done; challenge run in progress; final 50-case run waits until near the end (D-057) |
-| 9 | Demo and report readiness | Not started | |
+| 9 | Demo and report readiness | In progress | `docs/DEMO_SCRIPT.md` (10 scenes, live-rehearsed 2026-12-03); slides ready; manual test rounds and a clean database before 7 December; report, SRS and SDS not started |
 
 ## 3. Component status
 
 ### 3.1 Implemented and tested
+
+Everything below is on `main`: rows that say "branch" were built on `feat/extraction-slice`, merged on 2026-12-03 (D-046).
 
 | Component | Where | Tests | Notes |
 |---|---|---|---|
@@ -69,24 +71,22 @@ employee submits a request in a minimal React form → API receives it → datab
 
 Each part below works and is tested **on its own**. No application workflow connects them yet.
 
-- **Live AI in the app:** built and tested only through its fail-closed path (no key). Not yet run against real Groq from the app; do that only when the token allowance is free.
+- ~~**Live AI in the app.**~~ Run against real Groq in the live rehearsal on 2026-12-03 (all ten demo scenes passed).
 - **Schema tables for later steps:** quotations, purchase orders and the rest exist but no app code uses them yet.
 
 ### 3.3 In progress
 
 - **40-case challenge experiment:** System B run 1 finished on Maira's laptop on 2026-11-24, but from CH-032 Groq's free daily token limit (200,000 tokens) was reached: CH-032, 034, 036, 038 and 040 never got a model answer and ended in fail-closed `HUMAN_REVIEW` (confirmed: `LLMRateLimited` errors, 34 rate-limit waits). Its scores (84.6% decision accuracy) are therefore **not a clean estimate** and are not reported as results. Plan: run System A alone on a day with fresh allowance, then a fresh full System B run; the run folder stays on Maira's laptop as a record.
 - **50 held-out test labels:** still draft. They must be verified before the final run near the end.
-- **Merging `feat/extraction-slice` into `main`:** done on 2026-12-03 with the team's agreement (Module 1 complete; the branch was 37 commits ahead, `main` had nothing new, no conflicts).
+- **Supplier sourcing (next module):** Maira, on `feat/sourcing-agent` from `main`. Not merged into `main` before the 7 December demo.
+- **Post-fix System B challenge run:** waits for Groq allowance (Maira).
 - **D-037 / D-038 (schema) approval:** schema is on `main`, approval still PROPOSED.
 
 ### 3.4 Not started
 
-- **Live rehearsal done (2026-12-03):** all ten demo scenes passed with the real Groq model, including scene 6 (answer → Senior Manager review). Groq's free tier allows about three requests per minute; faster requests fail closed (`LLMRateLimited` → Being verified). Still to do: a clean database the day before the demo.
-
-- Audit event recording by the application.
-- Request states and transitions.
-- Frontend screens: request form, request status, review queue, history.
-- README, CI.
+- README for a fresh setup on a teammate's laptop (Ghina).
+- CI (GitHub Actions) and a backend pre-commit hook.
+- Clean demo database the day before the demo (live rehearsal itself is done, 2026-12-03).
 - Later modules: supplier matching, RFQs, quotation extraction and comparison, Finance Agent, purchase orders, reporting. Some have tables (D-038) but no logic.
 
 ## 4. Experiments and results
@@ -101,7 +101,24 @@ Each part below works and is tested **on its own**. No application workflow conn
 
 The dev cases did not separate the two systems on decisions. That is a finding, not a failure. Limits: synthetic English requests, one model, development data only. Details: `docs/EVALUATION_CASES.md` §8 and §9, `evaluation/results/README.md`.
 
-## 5. Verified check results (2026-11-24, cloud sandbox)
+## 5. Verified check results
+
+### 5.1 Latest (2026-12-03, Haya's laptop, after the merge and the UI refresh)
+
+| Check | Result |
+|---|---|
+| `pytest` (backend/), PostgreSQL 16 running | **832 passed** |
+| `mypy app` | no issues |
+| Frontend `npm run typecheck`, `lint`, `format:check` | clean |
+| Frontend `npm test` | **78 passed** |
+| Frontend `npm run build` | succeeded; pages load lazily |
+| Live rehearsal with Groq | all 10 scenes of `docs/DEMO_SCRIPT.md` |
+| `npm audit` (SCA) | 15 findings (1 critical, 2 high; only `react-router` ships to the browser) → **0** after `npm audit fix` without `--force`. Lock-file change not committed yet; Q-009 closes with that commit |
+| `pip-audit` (SCA) | 1 finding (`opentelemetry-api` 1.45.1) → **0** after the bump to 1.45.2. `requirements.txt` change not committed yet |
+| `bandit -r app` (SAST) | 0 medium or high; 9 low, reviewed, all false positives |
+| SonarQube | not run (too heavy for the laptops; SonarCloud needs a public repository) |
+
+### 5.2 Earlier (2026-11-24, cloud sandbox)
 
 | Check | Result |
 |---|---|
@@ -129,8 +146,8 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 ## 7. Known issues
 
 1. `backend/requirements.txt` is a full `pip freeze` with no runtime/dev split (D-025); `mypy` is not listed.
-2. Frontend error parsing (`message`) does not match FastAPI's default error body (`detail`) (Q-002).
-3. No CORS configuration, so the browser cannot call the API yet (Q-003).
+2. ~~Frontend error parsing does not match the error body (Q-002).~~ Fixed: one error envelope, read by `api-client.ts`.
+3. ~~No CORS configuration (Q-003).~~ Fixed (D-060); the browser also goes through the Vite proxy since D-011.
 4. No README; setup knowledge lives in `CLAUDE.md` and chat.
 5. No CI; `main` is unprotected.
 6. Python and Node versions not pinned (Q-005).
@@ -139,7 +156,7 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 9. The evidence check proves a value's words appear in the request; it cannot prove the requester told the truth. Amounts written only in words are discarded, so those requests go to review (challenge case CH-005).
 10. Both prompts say "never calculate", so a total that disagrees with item prices is not detected (challenge case CH-011).
 11. The Groq free tier is limited (check the Groq console). Runs use `--pause` and can be resumed.
-12. `PROJECT_STATUS.md` fell behind the code between 2026-11-12 and 2026-11-24; fixed by this audit. Keep it updated at each milestone (D-057).
+12. `PROJECT_STATUS.md` fell behind the code between 2026-11-12 and 2026-11-24 (fixed by that audit), and again between 2026-11-28 and 2026-12-03, when only the change log was kept up to date (fixed 2026-12-05). Update sections 1 to 8 too, not just the change log (D-057).
 13. **Safety finding, CH-011 (false allow, both systems): fixed in System B and the app on 2026-11-26 (D-062); confirm with the post-fix run.** "10 webcams at Rs 4,000 each ... total Rs 35,000": no code multiplied quantity by unit price. Now the AI quotes the unit price and code checks the total; a mismatch over 1 % goes to review with the mismatch named.
 14. **Safety finding, CH-027 (false allow, System B): fixed on 2026-11-26 (D-062).** "Metro Furniture or QuickDeal Imports": an AMBIGUOUS supplier skipped the blocked-list check. Now a blocked supplier among open options goes to review; replaying B's saved answers through the fixed code changes only this case.
 15. ~~The development current user (D-058) is not authentication.~~ Replaced by real login on 2026-12-01 (D-011). Remaining limits: no password reset by email, no MFA, no per-IP rate limit (someone who knows an email can pause that account for 15 minutes).
@@ -152,12 +169,16 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 
 ## 8. Next milestone
 
-**Next, in order:** (1) ~~clarification~~ built 2026-11-28 (D-064), needs one live Groq try; (2) the post-fix System B challenge run when Groq allows (development data); (3) ~~review queue~~ built 2026-11-28 (D-065); ~~real login~~ built 2026-12-01 (D-011); next before FYP-I (7 December): role-based display, professional UI, audit history page, demo script. Proposed, not decided: growing the final test set beyond 50 cases (discuss its cost first: labels to verify and Groq tokens).
+**FYP-I demo, 7 December 2026:** Module 1 as in `docs/DEMO_SCRIPT.md`. Before it: manual test rounds, commit the dependency fixes from section 5.1, clean demo database, slides.
+
+**After the demo, in order:** (1) supplier sourcing (Maira, `feat/sourcing-agent`; merged into `main` only after the team agrees); (2) the post-fix System B challenge run when Groq allows; (3) README and a fresh setup on another laptop (Ghina); (4) CI with the backend and frontend checks plus `pip-audit`, `npm audit` and `bandit`; (5) report, SRS and SDS. Proposed, not decided: growing the final test set beyond 50 cases (discuss its cost first).
 
 ## 9. Change log (newest first; one line per merged task)
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-12-05 | Haya (with Claude) | Refreshed sections 1 to 8 to match the merged code: Module 1 works end to end, milestones 6 and 7 done, latest checks and security scans (`npm audit`, `pip-audit`, `bandit`; Q-009), next steps. Documentation only |
+| 2026-12-03 | Haya (with Claude) | Brand theme, navy sidebar, split sign-in page, two-column request page. Frontend only; checks run |
 | 2026-12-03 | Haya (with Claude) | Merged `feat/extraction-slice` into `main` (Module 1: extraction, policy engine, clarification, review, login, role-based display, audit, UI, demo script); team agreed. Backend and frontend checks run before the merge |
 | 2026-12-03 | Haya (with Claude) | Live rehearsal with Groq: all ten scenes of `docs/DEMO_SCRIPT.md` pass at a 25-second pace; the first fast run hit the per-minute limit and failed closed as designed. Demo script updated with the live results and pacing. Documentation only |
 | 2026-12-03 | Haya (with Claude) | Team approved D-064 to D-069 (clarification loop, review queue and ladder, withdraw, role-based display, reviewer questions, audit history): now DECIDED. Documentation only |
