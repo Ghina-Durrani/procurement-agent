@@ -1,0 +1,101 @@
+# Runs the checks from CLAUDE.md §4 on every push and pull request, so a broken change is
+# visible on GitHub before anyone pulls it. No real secrets are used: the database is a
+# throwaway container and the AI is always the scripted fake (EXTRACTION_MODE=fake).
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**", "eval/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (pytest, mypy, ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: procurement_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d procurement_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway values for the CI container only; never used anywhere else.
+      APP_ENV: development
+      POSTGRES_USER: ci_user
+      POSTGRES_PASSWORD: ci_only_password
+      POSTGRES_DB: procurement_ci
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      DEMO_USER_EMAIL: demo.employee@example.test
+      DEMO_USER_PASSWORD: ci-only-demo-password
+      EXTRACTION_MODE: fake
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt ruff==0.17.6 mypy==2.4.1
+      # Real errors only (undefined names, syntax). F811 in tests is the pytest fixture import.
+      - run: ruff check --select F,E9 app && ruff check --select F,E9 --ignore F811 tests
+      - run: mypy app
+      - run: pytest -q
+      - run: python -m app.services.evaluation.check_cases --dataset challenge
+
+  frontend:
+    name: Frontend (typecheck, lint, format, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test -- --run
+      - run: npm run build
+
+  security:
+    name: Security (pip-audit, npm audit, bandit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # SCA: known vulnerabilities in the libraries we use.
+      - run: pip install pip-audit==2.10.1 bandit==1.9.4
+      - run: pip-audit -r backend/requirements.txt
+      - run: npm audit --audit-level=high
+        working-directory: frontend
+      # SAST: risky patterns in our own Python code; medium and high findings fail the build.
+      - run: bandit -q -r backend/app -ll

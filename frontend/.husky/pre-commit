@@ -1,1 +1,30 @@
-cd frontend && npx lint-staged
+# Runs before every commit (installed by `npm install` in frontend/). Each check is fast.
+
+# 1. Secrets: never let an .env file or a Groq-style API key into Git (CLAUDE.md rule 4).
+staged_env=$(git diff --cached --name-only | grep -E '(^|/)\.env(\..+)?$' | grep -v '\.env\.example$' || true)
+if [ -n "$staged_env" ]; then
+  echo "pre-commit: refusing to commit an env file: $staged_env"
+  exit 1
+fi
+if git diff --cached -U0 | grep -E '^\+' | grep -Eq 'gsk_[A-Za-z0-9]{20,}'; then
+  echo "pre-commit: the staged changes contain what looks like an API key (gsk_...). Remove it."
+  exit 1
+fi
+
+# 2. Frontend: ESLint and Prettier on staged files.
+(cd frontend && npx lint-staged) || exit 1
+
+# 3. Backend: real Python errors (undefined names, syntax) in staged files, as in CI.
+py_files=$(git diff --cached --name-only --diff-filter=ACM -- 'backend/*.py')
+[ -z "$py_files" ] && exit 0
+if [ -x .venv/Scripts/python.exe ]; then py=.venv/Scripts/python.exe
+elif [ -x .venv/bin/python ]; then py=.venv/bin/python
+else echo "pre-commit: no .venv in the repo root, backend check skipped"; exit 0; fi
+if ! "$py" -m ruff --version >/dev/null 2>&1; then
+  echo "pre-commit: ruff is not installed (.venv: pip install ruff), backend check skipped"
+  exit 0
+fi
+app_files=$(echo "$py_files" | grep '^backend/app/' || true)
+test_files=$(echo "$py_files" | grep -v '^backend/app/' || true)
+if [ -n "$app_files" ]; then "$py" -m ruff check --select F,E9 $app_files || exit 1; fi
+if [ -n "$test_files" ]; then "$py" -m ruff check --select F,E9 --ignore F811 $test_files || exit 1; fi

@@ -93,7 +93,7 @@ Rules: never silently promote PROPOSED → DECIDED. To change a decision, add a 
 | Q-005 | Pin the Python version (and Node version) the team uses; add to the Handbook | Reproducible setup |
 | Q-006 | Database schema: entities, columns, relationships, tenancy | Database tasks |
 | Q-008 | CLOSED 2026-11-12: Groq free tier (D-008). Key obtained; first real-model tests run 2026-11-22 (kept only in each person's `.env`) | Real-model test |
-| Q-009 | Triage 7 moderate `npm audit` findings | Security hygiene |
+| Q-009 | CLOSED 2026-12-05: `npm audit fix` (15 → 0) and `opentelemetry-api` 1.45.2 (`pip-audit` 1 → 0); CI now runs both on every push | Security hygiene |
 | Q-010 | CLOSED 2026-11-26: see D-063 (a different company to invoice or be paid → CONFLICTING supplier, HUMAN_REVIEW with both names; delivery recipient alone is normal) | Before the final run |
 
 ## Change log

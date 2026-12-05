@@ -85,7 +85,6 @@ Each part below works and is tested **on its own**. No application workflow conn
 ### 3.4 Not started
 
 - README for a fresh setup on a teammate's laptop (Ghina).
-- CI (GitHub Actions) and a backend pre-commit hook.
 - Clean demo database the day before the demo (live rehearsal itself is done, 2026-12-03).
 - Later modules: supplier matching, RFQs, quotation extraction and comparison, Finance Agent, purchase orders, reporting. Some have tables (D-038) but no logic.
 
@@ -126,8 +125,8 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 | Frontend `npm test` | **78 passed** |
 | Frontend `npm run build` | succeeded; pages load lazily |
 | Live rehearsal with Groq | all 10 scenes of `docs/DEMO_SCRIPT.md` |
-| `npm audit` (SCA) | 15 findings (1 critical, 2 high; only `react-router` ships to the browser) → **0** after `npm audit fix` without `--force`. Lock-file change not committed yet; Q-009 closes with that commit |
-| `pip-audit` (SCA) | 1 finding (`opentelemetry-api` 1.45.1) → **0** after the bump to 1.45.2. `requirements.txt` change not committed yet |
+| `npm audit` (SCA) | 15 findings (1 critical, 2 high; only `react-router` ships to the browser) → **0** after `npm audit fix` without `--force`. Committed 2026-12-05; closes Q-009 |
+| `pip-audit` (SCA) | 1 finding (`opentelemetry-api` 1.45.1) → **0** after the bump to 1.45.2. Committed 2026-12-05 |
 | `bandit -r app` (SAST) | 0 medium or high; 9 low, reviewed, all false positives |
 | SonarQube | not run (too heavy for the laptops; SonarCloud needs a public repository) |
 
@@ -162,7 +161,7 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 2. ~~Frontend error parsing does not match the error body (Q-002).~~ Fixed: one error envelope, read by `api-client.ts`.
 3. ~~No CORS configuration (Q-003).~~ Fixed (D-060); the browser also goes through the Vite proxy since D-011.
 4. No README; setup knowledge lives in `CLAUDE.md` and chat.
-5. No CI; `main` is unprotected.
+5. ~~No CI.~~ GitHub Actions since 2026-12-05 (`.github/workflows/ci.yml`): backend (ruff real-error rules, mypy, pytest on PostgreSQL 16, `check_cases`), frontend (typecheck, lint, format, test, build) and security (`pip-audit`, `npm audit --audit-level=high`, `bandit -ll`) on every push. The pre-commit hook also refuses `.env` files and Groq-style keys and checks staged Python files. `main` is still unprotected (branch protection needs the repository owner).
 6. Python and Node versions not pinned (Q-005).
 7. Plain `pytest` needs PostgreSQL for the 126 database tests and one connection test; without it, run `pytest -m "not integration"`.
 8. Migrations have not been run on teammates' machines.
@@ -184,14 +183,15 @@ The dev cases did not separate the two systems on decisions. That is a finding, 
 
 ## 8. Next milestone
 
-**FYP-I demo, 7 December 2026:** Module 1 as in `docs/DEMO_SCRIPT.md`. Before it: manual test rounds, commit the dependency fixes from section 5.1, clean demo database, slides.
+**FYP-I demo, 7 December 2026:** Module 1 as in `docs/DEMO_SCRIPT.md`. Before it: manual test rounds, clean demo database, slides.
 
-**After the demo, in order:** (1) supplier sourcing (Maira, `feat/sourcing-agent`; merged into `main` only after the team agrees); (2) ~~merge `fix/unit-price`~~ done 2026-12-05; `feat/sourcing-agent` merges `main` first, because D-071 can raise `request.approved_amount`; (3) README and a fresh setup on another laptop (Ghina); (4) CI with the backend and frontend checks plus `pip-audit`, `npm audit` and `bandit`; (5) report, SRS and SDS. Proposed, not decided: growing the final test set beyond 50 cases (discuss its cost first).
+**After the demo, in order:** (1) supplier sourcing (Maira, `feat/sourcing-agent`; merged into `main` only after the team agrees); (2) ~~merge `fix/unit-price`~~ done 2026-12-05; `feat/sourcing-agent` merges `main` first, because D-071 can raise `request.approved_amount`; (3) README and a fresh setup on another laptop (Ghina); (4) ~~CI~~ done 2026-12-05; (5) report, SRS and SDS. Proposed, not decided: growing the final test set beyond 50 cases (discuss its cost first).
 
 ## 9. Change log (newest first; one line per merged task)
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-12-05 | Haya (with Claude) | CI (GitHub Actions: backend, frontend and security jobs); pre-commit hook also blocks `.env` files and API keys and checks staged Python; dependency security fixes committed (`npm audit` 15 → 0, `pip-audit` 1 → 0; closes Q-009). CI backend steps run locally without `.env` on a throwaway PostgreSQL: 870 passed |
 | 2026-12-05 | Maira, Haya (with Claude) | Merged `fix/unit-price` with the team's agreement: unit price in words (D-070), 10 % total tolerance with the higher amount for the rules and the latest answer applied by code (D-071), amount used for approval on the request page (D-072); Haya's review added D-071 (7) (a price per item given as the total answer is multiplied by code). Smoke test added (`python -m app.smoke`). 870 backend and 80 frontend tests, live run. Tag `demo-safe` marks `main` before this merge |
 | 2026-12-05 | Maira Qazi | Merged `eval/challenge-run-2` (challenge run 2: both systems after D-062/D-063, results and analysis; evaluation files only) with Haya's agreement; sections 1, 3.3, 4, 7 and 8 updated. Documentation only |
 | 2026-12-05 | Haya (with Claude) | Refreshed sections 1 to 8 to match the merged code: Module 1 works end to end, milestones 6 and 7 done, latest checks and security scans (`npm audit`, `pip-audit`, `bandit`; Q-009), next steps. Documentation only |

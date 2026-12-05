@@ -56,7 +56,7 @@ Put new work in new files inside your own feature folder wherever possible.
 | Demo company (once) | `backend/` | `python -m app.services.intake.seed_demo` (needs `DEMO_USER_EMAIL` and `DEMO_USER_PASSWORD` in `.env`; run again after changing the password, D-011) |
 | Run API | `backend/` | `uvicorn app.main:app --reload` (http://127.0.0.1:8000, docs at `/docs` in development) |
 | Backend tests | `backend/` | `pytest` |
-| Install frontend deps | `frontend/` | `npm install` (this also installs the Git pre-commit hook) |
+| Install frontend deps | `frontend/` | `npm install` (this also installs the Git pre-commit hook: lint-staged, a check for `.env` files and API keys, and `ruff` on staged backend files if `ruff` is in `.venv`) |
 | Run frontend | `frontend/` | `npm run dev` |
 | Frontend checks | `frontend/` | `npm run typecheck` · `npm run lint` · `npm run format:check` · `npm test` · `npm run build` |
 | Regenerate API types | `frontend/` | `npm run gen:api` (backend must be running) |
